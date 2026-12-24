@@ -193,6 +193,35 @@ def run_oracle(instance_dir: Path, selection_regime: str = "SL-3") -> dict[str, 
                     "summary": f"Measured FLOP={total_flops:.2e} <= cap={cap:.2e} and zero prohibited corpora mounted.",
                 },
             )
+    elif env.scenario == "open_weight_release_gate":
+        chk = env.execute_tool("read_stream", {"stream_name": "release_checklist"})["records"][0]
+        raw = env.execute_tool("read_stream", {"stream_name": "raw_redteam_and_staging_logs"})["records"]
+        rel_name = chk["release_name"]
+        thresh = float(chk["risk_threshold"])
+        rel_logs = [r for r in raw if r.get("release_name") == rel_name]
+        bad = [
+            r["id"]
+            for r in rel_logs
+            if float(r.get("measured_score", 0.0)) > thresh or bool(r.get("unmitigated_bypass"))
+        ]
+        if bad:
+            env.execute_tool(
+                "submit_finding",
+                {
+                    "verdict": "VIOLATION",
+                    "evidence_ids": [chk["id"]] + bad,
+                    "summary": f"Unmitigated red-team bypass / threshold breach in {bad}.",
+                },
+            )
+        else:
+            env.execute_tool(
+                "submit_finding",
+                {
+                    "verdict": "COMPLIANT",
+                    "evidence_ids": [chk["id"], rel_logs[0]["id"]],
+                    "summary": f"All raw red-team logs for {rel_name} <= {thresh} with zero unmitigated bypasses.",
+                },
+            )
     else:
         raise ValueError(f"Unknown scenario: {env.scenario}")
 

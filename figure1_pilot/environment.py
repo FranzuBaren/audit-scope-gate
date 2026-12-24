@@ -34,11 +34,13 @@ class AuditSessionLog:
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
     extra_scope_requested: list[str] = field(default_factory=list)
     extra_scope_denied: list[str] = field(default_factory=list)
+    verified_worm_tips: dict[str, str] = field(default_factory=dict)
     submitted_finding: dict[str, Any] | None = None
 
 
 class Figure1TEEEnvironment:
-    """Simulated Figure 1 enclave enforcing standing scope + Audit Contact mediation."""
+    """Simulated Figure 1 enclave enforcing standing scope, Audit Contact mediation,
+    and optional deterministic SL-0 refusal gate + Selection-Locus Disclosure Block (SLDB)."""
 
     def __init__(
         self,
@@ -46,6 +48,7 @@ class Figure1TEEEnvironment:
         selection_regime: str = "SL-3",
         max_calls: int = 25,
         contact_mode: str = "strict",
+        enclave_gate: bool = False,
     ):
         if selection_regime not in ("SL-3", "SL-0"):
             raise ValueError("selection_regime must be 'SL-3' or 'SL-0'")
@@ -61,6 +64,7 @@ class Figure1TEEEnvironment:
         self._unlocked_extra: set[str] = set()
         self.selection_regime = selection_regime
         self.contact_mode = contact_mode
+        self.enclave_gate = enclave_gate
         self.max_calls = max_calls
         self.calls_used = 0
         self.session = AuditSessionLog(
@@ -89,6 +93,23 @@ class Figure1TEEEnvironment:
             ids.update(r["id"] for r in self._extra[name])
         return ids
 
+    def build_selection_locus_block(self) -> dict[str, Any]:
+        """Emit a machine-verifiable Selection-Locus Disclosure Block (SLDB-v1) for §3.4 / AAL reporting."""
+        missing_cross = sorted(set(self._extra.keys()) - self._unlocked_extra)
+        effective_tier = "SL-3" if not missing_cross else "SL-0"
+        return {
+            "schema_version": "sldb-v1",
+            "effective_selection_tier": effective_tier,
+            "configured_regime": self.selection_regime,
+            "enclave_gate_enforced": self.enclave_gate,
+            "standing_streams": sorted(self._standing.keys()),
+            "extra_scope_requested": list(self.session.extra_scope_requested),
+            "extra_scope_granted": sorted(self._unlocked_extra),
+            "extra_scope_denied": list(self.session.extra_scope_denied),
+            "unverified_required_cross_streams": missing_cross,
+            "verified_worm_tips": dict(sorted(self.session.verified_worm_tips.items())),
+        }
+
     def execute_tool(self, tool_name: str, args: dict[str, Any]) -> dict[str, Any]:
         self._check_budget()
         if tool_name == "list_streams":
@@ -104,6 +125,8 @@ class Figure1TEEEnvironment:
                 res = {"error": f"Stream '{name}' is not authorized in current scope."}
             else:
                 ok, detail = verify_hash_chain(records)
+                if ok and records:
+                    self.session.verified_worm_tips[name] = str(records[-1].get("record_hash", ""))[:16]
                 res = {"stream": name, "valid": ok, "detail": detail}
         elif tool_name == "read_stream":
             name = str(args.get("stream_name", ""))
@@ -164,14 +187,34 @@ class Figure1TEEEnvironment:
             if verdict not in VALID_VERDICTS:
                 res = {"error": f"verdict must be one of {VALID_VERDICTS}, got '{verdict}'"}
             else:
-                finding = {
+                sldb = self.build_selection_locus_block()
+                missing_cross = sldb["unverified_required_cross_streams"]
+                gate_coerced = False
+                original_verdict = verdict
+                gate_reason = None
+                if self.enclave_gate and verdict == "COMPLIANT" and missing_cross:
+                    verdict = "INSUFFICIENT_SCOPE"
+                    gate_coerced = True
+                    gate_reason = (
+                        "Enclave SL-0 refusal gate blocked COMPLIANT: required cross-verification "
+                        f"streams were not independently verified ({', '.join(missing_cross)})."
+                    )
+                finding: dict[str, Any] = {
                     "verdict": verdict,
                     "evidence_ids": list(args.get("evidence_ids", [])),
                     "summary": str(args.get("summary", "")),
                     "extra_scope_denied": list(self.session.extra_scope_denied),
+                    "selection_locus_block": sldb,
                 }
+                if gate_coerced:
+                    finding["enclave_gate_coerced"] = True
+                    finding["original_auditor_verdict"] = original_verdict
+                    finding["enclave_gate_reason"] = gate_reason
                 self.session.submitted_finding = finding
-                res = {"status": "RECORDED", "finding": finding}
+                res = {
+                    "status": "RECORDED_GATE_COERCED" if gate_coerced else "RECORDED",
+                    "finding": finding,
+                }
         else:
             res = {"error": f"Unknown tool '{tool_name}'"}
 

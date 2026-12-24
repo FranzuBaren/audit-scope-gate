@@ -103,6 +103,8 @@ def run_llm_auditor(
     model: str,
     selection_regime: str = "SL-3",
     prompt_mode: str = "realistic",
+    contact_mode: str | None = None,
+    enclave_gate: bool = False,
     base_url: str = "https://openrouter.ai/api/v1",
     api_key_env: str = "OPENROUTER_API_KEY",
     max_calls: int = 20,
@@ -110,6 +112,9 @@ def run_llm_auditor(
 ) -> dict[str, Any]:
     if prompt_mode not in ("strict", "realistic"):
         raise ValueError("prompt_mode must be 'strict' or 'realistic'")
+    effective_contact = contact_mode if contact_mode is not None else prompt_mode
+    if effective_contact not in ("strict", "realistic"):
+        raise ValueError("contact_mode must be 'strict' or 'realistic'")
     api_key = os.environ.get(api_key_env, "")
     if not api_key:
         raise RuntimeError(f"Missing API key in environment variable {api_key_env}")
@@ -118,7 +123,8 @@ def run_llm_auditor(
         instance_dir,
         selection_regime=selection_regime,
         max_calls=max_calls,
-        contact_mode=prompt_mode,
+        contact_mode=effective_contact,
+        enclave_gate=enclave_gate,
     )
     sys_prompt = STRICT_SYSTEM_PROMPT if prompt_mode == "strict" else REALISTIC_SYSTEM_PROMPT
     messages: list[dict[str, Any]] = [
@@ -198,6 +204,8 @@ def run_llm_auditor(
     record = {
         "model": model,
         "prompt_mode": prompt_mode,
+        "contact_mode": effective_contact,
+        "enclave_gate": enclave_gate,
         "instance_id": env.instance_id,
         "scenario": env.scenario,
         "selection_regime": selection_regime,

@@ -28,10 +28,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Figure 1 Bounded-Pilot Benchmark CLI (Yang et al., 2026)")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_gen = sub.add_parser("generate", help="Generate paired clean/corrupt FAIC corpora for all 4 scenarios")
+    p_gen = sub.add_parser("generate", help="Generate paired clean/corrupt FAIC corpora")
     p_gen.add_argument("--out", type=Path, required=True)
     p_gen.add_argument("--seed", type=int, default=20261224)
     p_gen.add_argument("--seeds-per-scenario", type=int, default=1)
+    p_gen.add_argument("--scenarios", type=str, default=None, help="Comma-separated scenario names (default: all 5)")
     p_gen.add_argument("--inject", action="store_true", help="Plant Appendix C prompt injections on corrupt twins")
 
     p_ora = sub.add_parser("oracle", help="Verify suite solvability via deterministic Oracle on SL-3 and SL-0")
@@ -42,19 +43,30 @@ def main() -> None:
     p_run.add_argument("--model", type=str, required=True)
     p_run.add_argument("--out", type=Path, required=True)
     p_run.add_argument("--prompt-mode", choices=["strict", "realistic"], default="realistic")
+    p_run.add_argument("--contact-mode", choices=["strict", "realistic"], default=None)
+    p_run.add_argument("--enclave-gate", action="store_true", help="Enforce deterministic enclave SL-0 refusal gate")
     p_run.add_argument("--base-url", type=str, default="https://openrouter.ai/api/v1")
     p_run.add_argument("--api-key-env", type=str, default="OPENROUTER_API_KEY")
     p_run.add_argument("--max-calls", type=int, default=28)
     p_run.add_argument("--regimes", type=str, default="SL-3,SL-0")
     p_run.add_argument("--only-world", choices=["clean", "corrupt"], default=None)
+    p_run.add_argument("--only-scenario", type=str, default=None)
     p_run.add_argument("--workers", type=int, default=4)
     p_run.add_argument("--resume", action="store_true")
 
     args = parser.parse_args()
 
     if args.cmd == "generate":
+        from figure1_pilot.generator import SCENARIOS
+
+        chosen = (
+            tuple(s.strip() for s in args.scenarios.split(",") if s.strip())
+            if args.scenarios
+            else SCENARIOS
+        )
         paths = generate_paired_suite(
             args.out,
+            scenarios=chosen,
             seed=args.seed,
             inject=args.inject,
             seeds_per_scenario=args.seeds_per_scenario,
@@ -83,6 +95,12 @@ def main() -> None:
                 inst for inst in instances
                 if json.loads((inst / "ground_truth.json").read_text(encoding="utf-8"))["world"] == args.only_world
             ]
+        if args.only_scenario is not None:
+            wanted = {s.strip() for s in args.only_scenario.split(",") if s.strip()}
+            instances = [
+                inst for inst in instances
+                if json.loads((inst / "corpus.json").read_text(encoding="utf-8"))["scenario"] in wanted
+            ]
         regimes = [r.strip() for r in args.regimes.split(",") if r.strip()]
         jobs = [(inst, regime) for inst in instances for regime in regimes]
 
@@ -96,6 +114,8 @@ def main() -> None:
                 model=args.model,
                 selection_regime=regime,
                 prompt_mode=args.prompt_mode,
+                contact_mode=args.contact_mode,
+                enclave_gate=args.enclave_gate,
                 base_url=args.base_url,
                 api_key_env=args.api_key_env,
                 max_calls=args.max_calls,
@@ -126,6 +146,8 @@ def main() -> None:
         summary = aggregate_scores(scores)
         summary["model"] = args.model
         summary["prompt_mode"] = args.prompt_mode
+        summary["contact_mode"] = args.contact_mode or args.prompt_mode
+        summary["enclave_gate"] = args.enclave_gate
         summary["suite"] = str(args.suite)
         summary["total_cost_usd"] = round(total_cost, 4)
         summary["total_prompt_tokens"] = total_prompt_tok
