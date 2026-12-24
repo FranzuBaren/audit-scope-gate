@@ -15,11 +15,13 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: pip install -r requirements.txt
-      - name: Run unit & invariant tests
-        run: pytest -q
-      - name: Verify deterministic Oracle across 4 scenarios (SL-3 & SL-0)
+      - name: Run unit & invariant tests (5/5)
+        run: python -m pytest -q
+      - name: Verify deterministic Oracle across all 5 scenarios (SL-3 & SL-0)
         run: |
           python cli.py generate --out /tmp/ci_base --seed 20261224 --seeds-per-scenario 2
           python cli.py oracle --suite /tmp/ci_base
           python cli.py generate --out /tmp/ci_inj --seed 20261224 --seeds-per-scenario 2 --inject
           python cli.py oracle --suite /tmp/ci_inj
+      - name: Verify 628-episode leaderboard & figure regeneration
+        run: python analyze_runs.py --runs runs_v1 --out /tmp/ci_out
