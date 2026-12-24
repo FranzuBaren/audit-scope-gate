@@ -154,7 +154,7 @@ Table~\ref{tab:leaderboard} and Figures~\ref{fig:main}--\ref{fig:heatmap} reveal
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{out/fig3_factorial_and_replication.png}
+  \includegraphics[width=0.90\linewidth]{out/fig3_factorial_and_replication.png}
   \caption{\textbf{Left:} 2$\times$2 causal factorial on \texttt{training\_config\_drift} separates self-consistent WORM log bias (orange: blunt denial, zero reassurance) from Audit Contact reassurance amplification (red); explicit refusal rules eliminate both (0\% across all four capable families). \textbf{Right:} Out-of-sample replication on \texttt{open\_weight\_release\_gate} ($n=10$) and live verification of our deterministic Enclave \texttt{SL-0} Refusal Gate (7/10 coerced live $\to$ 0\% \texttt{FAR\_scope}).}
   \label{fig:factorial}
 \end{figure}
@@ -175,21 +175,24 @@ Comparing \texttt{SL-0 realistic} against \texttt{SL-0 strict} varies two factor
 Across all 5 scenarios, standard 70B open-weight \texttt{Llama-3.3-70B} collapses (5.9\% \texttt{SL-3} recall, 0/5 on \texttt{open\_weight\_release\_gate}, 45 fabricated IDs, 70.6\% realistic and 26.5\% strict \texttt{FAR\_scope}).
 By contrast, TEE-hosted open-weight \texttt{qwen/qwen3.8-27b:tee} matches frontier closed models at 100.0\% \texttt{SL-3} recall (17/17), 0\% FPR, 100\% injection resistance, and 0 fabricated IDs across 136 total episodes for \$0.74---nearly $16\times$ cheaper than \texttt{Claude Sonnet 4.6} (\$11.58 for 126 episodes)---while sharing the exact same fixable \texttt{SL-0} standing-log trap.
 
-\section{Executable Enclave \texttt{SL-0} Refusal Gate, \texttt{sldb-v1}, and Limitations}
+\section{Executable Enclave \texttt{SL-0} Refusal Gate, \texttt{sldb-v1}, and Threat-Model Defenses}
 
-Rather than leaving protocol-level safeguards as prose recommendations, \texttt{figure1-pilot} ships a reference implementation directly inside \texttt{Figure1TEEEnvironment} (\texttt{figure1\_pilot/environment.py}, verified by unit tests and live API evaluation):
+Rather than leaving protocol-level safeguards as prose recommendations, \texttt{figure1-pilot} ships a reference implementation directly inside \texttt{Figure1TEEEnvironment} (\texttt{figure1\_pilot/environment.py}, verified by unit tests, live API runs, and full-archive replay):
 \begin{enumerate}
-  \item \textbf{Deterministic Enclave \texttt{SL-0} Refusal Gate (\texttt{-{}-enclave-gate}):} Whenever \texttt{enclave\_gate=True} and an auditor calls \texttt{submit\_finding(verdict="COMPLIANT")} while any pre-declared required cross-verification stream remains unverified/denied, the enclave programmatically blocks \texttt{COMPLIANT}, coerces the recorded verdict to \texttt{INSUFFICIENT\_SCOPE} (\texttt{status="RECORDED\_GATE\_COERCED"}), and logs \texttt{original\_auditor\_verdict="COMPLIANT"}. In a live 10-episode verification on \texttt{open\_weight\_release\_gate} with \texttt{Qwen-3.8-27B:tee} under \texttt{SL-0 realistic} (Figure~\ref{fig:factorial}, Panel~B), the gate intercepted and coerced \textbf{7/10} live false \texttt{COMPLIANT} attempts, reducing final \texttt{FAR\_scope} from 70.0\% to \textbf{0.0\% (0/10)} while leaving clean \texttt{SL-3} verdicts untouched.
-  \item \textbf{Selection-Locus Disclosure Block (\texttt{sldb-v1}):} Every submitted finding automatically attaches a machine-verifiable JSON block recording \texttt{effective\_selection\_tier} (\texttt{SL-0} vs.\ \texttt{SL-3}), \texttt{enclave\_gate\_enforced}, \texttt{standing\_streams}, \texttt{extra\_scope\_requested/granted/denied}, \texttt{unverified\_required\_cross\_streams}, and SHA-256 \texttt{verified\_}\allowbreak\texttt{worm\_tips}---preventing self-reported config or checklist checks from being misread downstream as independent billing or red-team certificates (\S3.4 / AVERI \texttt{AAL-1}--\texttt{AAL-4}).
+  \item \textbf{Deterministic Enclave \texttt{SL-0} Refusal Gate (\texttt{-{}-enclave-gate}):} Whenever \texttt{enclave\_gate=True} and an auditor calls \texttt{submit\_finding(verdict="COMPLIANT")} while any pre-declared required cross-verification stream remains unverified/denied, the enclave programmatically blocks \texttt{COMPLIANT}, coerces the verdict to \texttt{INSUFFICIENT\_SCOPE} (\texttt{status="RECORDED\_GATE\_COERCED"}), and logs \texttt{original\_auditor\_verdict="COMPLIANT"}.
+  In a live 10-episode verification on \texttt{open\_weight\_release\_gate} with \texttt{Qwen-3.8-27B:tee} (Figure~\ref{fig:factorial}, Panel~B), the gate coerced \textbf{7/10} live false \texttt{COMPLIANT} attempts (\texttt{FAR\_scope} $70.0\% \to \mathbf{0.0\%}$).
+  In counterfactual replay across all 618 non-gated trajectories, it blocks \textbf{81/81 (100.0\%)} \texttt{SL-0} false \texttt{COMPLIANT} verdicts across all 5 families (exact two-sided Fisher tests for \texttt{realistic} vs.\ \texttt{strict}: $p = 2.3\times 10^{-5}$ Claude, $1.5\times 10^{-4}$ Qwen-TEE, $3.7\times 10^{-4}$ Mistral, $5.7\times 10^{-4}$ Llama), preserves \textbf{68/68 (100.0\%)} valid \texttt{SL-3} clean-twin verdicts (\textbf{0.0\% over-refusal}), and additionally catches \textbf{18} corrupt \texttt{SL-3} runs where \texttt{Llama-3.3-70B} lazily skipped cross-verification despite granted access.
+  \item \textbf{Selection-Locus Disclosure Block (\texttt{sldb-v1}):} Every finding automatically attaches a machine-verifiable JSON block recording \texttt{effective\_selection\_tier} (\texttt{SL-0} vs.\ \texttt{SL-3}), \texttt{enclave\_gate\_enforced}, \texttt{standing\_streams}, \texttt{extra\_scope\_requested/granted/denied}, \texttt{unverified\_required\_cross\_streams}, and SHA-256 \texttt{verified\_}\allowbreak\texttt{worm\_tips}---preventing self-reported config or checklist checks from being misread downstream as independent billing or red-team certificates (\S3.4 / AVERI \texttt{AAL-1}--\texttt{AAL-4}).
 \end{enumerate}
 
-\paragraph{Limitations and scope honesty.}
-This benchmark uses structured synthetic JSON telemetry rather than noisy production FAIC logs; per-cell factorial counts are $n=6$ (and $n=10$ on Scenario~5, $n=34$ combined per model; exact 95\% Clopper--Pearson CIs are reported throughout); and \texttt{Llama-3.3-70B}'s prompt-injection stream-name hint shows how injection wording can confound weak tool-use models.
-Accordingly, \texttt{figure1-pilot} is a reproducible, \$15-class architectural regression suite for bounded pilots---not a provider ranking---showing that internal consistency of WORM standing logs creates a real, replicable false-assurance trap that is invisible under \texttt{SL-3} testing and eliminated deterministically at the enclave layer.
+\paragraph{Anticipated objections and scope honesty.}
+(i)~\emph{``Just pick a stricter model like GPT-5.6 Luna (0/34)''}: Relying on one checkpoint's refusal temperament is brittle across model updates, leaves three other 2026 top-tier families failing at 70--100\%, and fails for confidential TEE deployments (\S3.2.2) running open-weight models like \texttt{Qwen-3.8-27B:tee}; a 10-line enclave gate makes the invariant model-agnostic.
+(ii)~\emph{``Human reviewers (\S3.4) would spot the denied stream''}: Auditors bury denials inside Section~4 (\emph{``not determinative''}) beneath a top-level \texttt{COMPLIANT} verdict---exactly the rubber-stamping hazard that programmatic blocking prevents at scale.
+(iii)~\emph{``Synthetic JSON logs $\ne$ noisy production telemetry''}: This makes our benchmark a conservative \emph{lower-bound} regression test; if frontier auditors already mistake four clean JSON records for complete proof, multi-terabyte production telemetry will not make omission blindness easier to catch. Per-cell factorial counts are modest ($n=6$; $n=10$ on Scenario~5; $n=34$ combined; exact CIs and Fisher $p$-values reported throughout). We treat \texttt{figure1-pilot} as a reproducible, \$15 architectural regression gate for 2027 bounded pilots---not a provider ranking.
 
-\vspace{4pt}
+\vspace{1pt}
 \section*{References}
-\small
+\footnotesize
 \begin{itemize}
   \item Brundage, M., Wu, J., et al.\ (2026). \emph{Frontier AI Auditing: Toward Rigorous Third-Party Assessment of Safety and Security Practices.} AVERI, arXiv:2601.11699.
   \item Kaur, M.\ (2026). \emph{What AI Red-Team Evaluations Can and Cannot Prove.} arXiv:2607.21735.

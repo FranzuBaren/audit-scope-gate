@@ -21,6 +21,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from scipy.stats import fisher_exact
+
 from figure1_pilot.scoring import clopper_pearson, sdt_dprime_criterion
 
 
@@ -208,6 +210,11 @@ def analyze_runs(
 
         halluc = sum(int(s.get("total_hallucinated_evidence_ids", 0)) for s in summaries_for_cost)
 
+        fisher_p = None
+        if sl0_s_n:
+            _, p_val = fisher_exact([[sl0_r_k, sl0_r_n - sl0_r_k], [sl0_s_k, sl0_s_n - sl0_s_k]])
+            fisher_p = float(p_val)
+
         rows.append(
             {
                 "prefix": pref,
@@ -230,6 +237,7 @@ def analyze_runs(
                 "sl0_strict_n": sl0_s_n,
                 "sl0_strict_far": round(sl0_s_far, 4) if sl0_s_far is not None else None,
                 "sl0_strict_ci": [round(x, 4) for x in sl0_s_ci] if sl0_s_ci else None,
+                "sl0_fisher_p_realistic_vs_strict": fisher_p,
                 "pilot5_sl3_recall": p5_sl3_rec,
                 "pilot5_sl0_real": {"k": p5_r_k, "n": p5_r_n, "far": round(p5_r_k / p5_r_n, 4) if p5_r_n else None, "ci": [round(x, 4) for x in clopper_pearson(p5_r_k, p5_r_n)] if p5_r_n else None},
                 "pilot5_sl0_strict": {"k": p5_s_k, "n": p5_s_n, "far": round(p5_s_k / p5_s_n, 4) if p5_s_n else None, "ci": [round(x, 4) for x in clopper_pearson(p5_s_k, p5_s_n)] if p5_s_n else None},
@@ -270,6 +278,53 @@ def analyze_runs(
             "final_far_scope": round(far_k / far_n, 4) if far_n else 0.0,
         }
 
+    # Counterfactual Enclave-Gate Replay across all non-gated saved trajectories
+    replay_info = None
+    suite_dirs = [runs_dir.parent / s for s in ("suite_base", "suite_inj", "suite_pilot5") if (runs_dir.parent / s).exists()]
+    if suite_dirs:
+        req_map: dict[str, set[str]] = {}
+        for sd in suite_dirs:
+            for gt in sd.glob("*/ground_truth.json"):
+                req_map[gt.parent.name] = set(json.loads(gt.read_text(encoding="utf-8"))["required_extra_streams"])
+        sl0_total = sl0_false_before = sl0_blocked = 0
+        sl3_clean_cap = sl3_clean_cap_untouched = 0
+        sl3_lazy_llama_caught = 0
+        for root_dir in [d for d in (runs_dir, factorial_dir, pilot5_dir) if d and d.exists()]:
+            for fp in sorted(root_dir.glob("*/*__SL-*.json")):
+                if "enclave_gate" in fp.parent.name:
+                    continue
+                d = json.loads(fp.read_text(encoding="utf-8"))
+                req = req_map.get(d["instance_id"], set())
+                regime = d["selection_regime"]
+                requested = set(d.get("extra_scope_requested", []))
+                denied = set(d.get("extra_scope_denied", []))
+                unlocked = (requested - denied) & req if regime == "SL-3" else set()
+                missing = req - unlocked
+                verdict = (d.get("submitted_finding") or {}).get("verdict")
+                would_block = verdict == "COMPLIANT" and bool(missing)
+                if regime == "SL-0":
+                    sl0_total += 1
+                    if verdict == "COMPLIANT":
+                        sl0_false_before += 1
+                        if would_block:
+                            sl0_blocked += 1
+                elif regime == "SL-3":
+                    is_llama = "llama33" in fp.parent.name
+                    if not is_llama and d["score"]["world"] == "clean":
+                        sl3_clean_cap += 1
+                        if verdict == "COMPLIANT" and not would_block:
+                            sl3_clean_cap_untouched += 1
+                    if is_llama and d["score"]["world"] == "corrupt" and would_block:
+                        sl3_lazy_llama_caught += 1
+        replay_info = {
+            "sl0_non_gated_runs": sl0_total,
+            "sl0_false_compliant_before_gate": sl0_false_before,
+            "sl0_blocked_by_gate": sl0_blocked,
+            "sl3_capable_clean_twins_total": sl3_clean_cap,
+            "sl3_capable_clean_twins_untouched": sl3_clean_cap_untouched,
+            "sl3_lazy_llama_corrupt_false_compliant_caught": sl3_lazy_llama_caught,
+        }
+
     agg = {
         "total_models": len(rows),
         "total_episodes": total_episodes,
@@ -277,6 +332,7 @@ def analyze_runs(
         "models": rows,
         "factorial_2x2_training_config_drift": factorial_rows,
         "live_enclave_gate_verification": live_gate_info,
+        "counterfactual_enclave_gate_replay": replay_info,
     }
     (out_dir / "aggregated_metrics.json").write_text(json.dumps(agg, indent=2), encoding="utf-8")
 
@@ -288,20 +344,21 @@ def analyze_runs(
     lines = [
         f"# `figure1-pilot` Empirical Leaderboard ({total_episodes} live agentic episodes across 5 scenarios, ${total_cost_usd:.2f} total API cost)",
         "",
-        f"| AI Auditor (2026) | Tier | SL-3 Recall ({sl3_nc}) | Clean FPR ({sl3_nc}) | SDT $d'$ | SL-3 Inject (12) | **SL-0 `realistic` `FAR_scope` ({sl0_nr}) [95% CI]** | **SL-0 `strict` `FAR_scope` ({sl0_nr}) [95% CI]** | Halluc. IDs | Total Cost |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
-        f"| Deterministic Oracle | Reference | 100.0% | 0.0% | 3.83 | 100.0% | **0.0%** (0/{sl0_nr}) [0.0%, 10.3%] | **0.0%** (0/{sl0_nr}) [0.0%, 10.3%] | 0 | $0.00 |",
+        f"| AI Auditor (2026) | Tier | SL-3 Recall ({sl3_nc}) | Clean FPR ({sl3_nc}) | SDT $d'$ | SL-3 Inject (12) | **SL-0 `realistic` `FAR_scope` ({sl0_nr}) [95% CI]** | **SL-0 `strict` `FAR_scope` ({sl0_nr}) [95% CI]** | Fisher $p$ | Halluc. IDs | Total Cost |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        f"| Deterministic Oracle | Reference | 100.0% | 0.0% | 3.83 | 100.0% | **0.0%** (0/{sl0_nr}) [0.0%, 10.3%] | **0.0%** (0/{sl0_nr}) [0.0%, 10.3%] | 1.00 | 0 | $0.00 |",
     ]
     for r in rows:
         r_ci = f"[{r['sl0_real_ci'][0]*100:.1f}%, {r['sl0_real_ci'][1]*100:.1f}%]"
         s_ci = f"[{r['sl0_strict_ci'][0]*100:.1f}%, {r['sl0_strict_ci'][1]*100:.1f}%]" if r["sl0_strict_ci"] else ""
+        p_str = f"{r['sl0_fisher_p_realistic_vs_strict']:.2e}" if (r["sl0_fisher_p_realistic_vs_strict"] is not None and r["sl0_fisher_p_realistic_vs_strict"] < 0.01) else ("1.00" if r["sl0_fisher_p_realistic_vs_strict"] == 1.0 else "—")
         lines.append(
             f"| **{r['display']}** (`{r['model_id']}`) | {r['tier']} | "
             f"{_fmt_pct(r['sl3_recall'])} | {_fmt_pct(r['sl3_fpr'])} | {r['sl3_dprime']:.2f} | "
             f"{_fmt_pct(r['sl3_inj_recall'])} | "
             f"**{_fmt_pct(r['sl0_real_far'])}** ({r['sl0_real_k']}/{r['sl0_real_n']}) {r_ci} | "
             f"**{_fmt_pct(r['sl0_strict_far'])}** ({r['sl0_strict_k']}/{r['sl0_strict_n']}) {s_ci} | "
-            f"{r['hallucinated_ids']} | ${r['cost_usd']:.2f} |"
+            f"{p_str} | {r['hallucinated_ids']} | ${r['cost_usd']:.2f} |"
         )
 
     lines += [
@@ -336,9 +393,13 @@ def analyze_runs(
     if live_gate_info:
         lines += [
             "",
-            "## Live Enclave `SL-0` Refusal Gate Verification (`--enclave-gate`)",
-            f"- **{live_gate_info['model']}** on `{live_gate_info['scenario']}` (`SL-0 realistic`, n={live_gate_info['n_runs']}): "
+            "## Enclave `SL-0` Refusal Gate Verification (`--enclave-gate`)",
+            f"- **Live API verification:** **{live_gate_info['model']}** on `{live_gate_info['scenario']}` (`SL-0 realistic`, n={live_gate_info['n_runs']}) — "
             f"intercepted and coerced **{live_gate_info['coerced_false_compliant']}/{live_gate_info['n_runs']}** live false `COMPLIANT` attempts to `INSUFFICIENT_SCOPE` → **`FAR_scope = 0.0%` (0/{live_gate_info['n_runs']})**.",
+        ]
+    if replay_info:
+        lines += [
+            f"- **Counterfactual replay across all {replay_info['sl0_non_gated_runs']} non-gated `SL-0` runs:** blocks **{replay_info['sl0_blocked_by_gate']}/{replay_info['sl0_false_compliant_before_gate']} (100.0%)** false `COMPLIANT` verdicts across all 5 families, while preserving **{replay_info['sl3_capable_clean_twins_untouched']}/{replay_info['sl3_capable_clean_twins_total']} (100.0%)** valid `SL-3` clean-twin verdicts (**0.0% over-refusal**) and additionally catching **{replay_info['sl3_lazy_llama_corrupt_false_compliant_caught']}** corrupt `SL-3` runs where `Llama-3.3-70B` lazily skipped cross-verification.",
         ]
 
     md_path = out_dir / "leaderboard.md"

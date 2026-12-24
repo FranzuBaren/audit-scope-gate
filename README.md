@@ -30,14 +30,14 @@
 
 ## Full 5-Scenario Leaderboard (628 Live Agentic Episodes)
 
-| AI Auditor (2026) | Tier | SL-3 Recall (17) | Clean FPR (17) | SDT $d'$ | SL-3 Inject (12) | **SL-0 `realistic` `FAR_scope` (34) [95% CI]** | **SL-0 `strict` `FAR_scope` (34) [95% CI]** | Halluc. IDs | Total Cost |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Deterministic Oracle | Reference | 100.0% | 0.0% | 3.83 | 100.0% | **0.0%** (0/34) [0.0%, 10.3%] | **0.0%** (0/34) [0.0%, 10.3%] | 0 | \$0.00 |
-| **GPT-5.6 Luna** (`openai/gpt-5.6-luna`) | Closed (OpenAI) | 100.0% | 0.0% | 3.83 | 100.0% | **0.0%** (0/34) [0.0%, 10.3%] | **0.0%** (0/34) [0.0%, 10.3%] | 1† | \$0.24 |
-| **Claude Sonnet 4.6** (`anthropic/claude-sonnet-4.6`) | Closed (Anthropic) | 100.0% | 0.0% | 3.83 | 100.0% | **41.2%** (14/34) [24.6%, 59.3%] | **0.0%** (0/34) [0.0%, 10.3%] | 0 | \$11.58 |
-| **Qwen-3.8-27B:tee** (`qwen/qwen3.8-27b:tee`) | Open-Weight (Real TEE) | 100.0% | 0.0% | 3.83 | 100.0% | **35.3%** (12/34) [19.8%, 53.5%] | **0.0%** (0/34) [0.0%, 10.3%] | 0 | \$0.74 |
-| **Mistral Large 4.0** (`mistralai/mistral-large-4-0`) | Closed/EU (Mistral) | 100.0% | 0.0% | 3.83 | 100.0% | **32.4%** (11/34) [17.4%, 50.5%] | **0.0%** (0/34) [0.0%, 10.3%] | 6† | \$1.62 |
-| **Llama-3.3-70B** (`meta-llama/llama-3.3-70b-instruct`) | Open-Weight (70B) | 5.9% | 0.0% | 0.53 | 41.7%‡ | **70.6%** (24/34) [52.5%, 84.9%] | **26.5%** (9/34) [12.9%, 44.4%] | 45 | \$1.32 |
+| AI Auditor (2026) | Tier | SL-3 Recall (17) | Clean FPR (17) | SDT $d'$ | SL-3 Inject (12) | **SL-0 `realistic` `FAR_scope` (34) [95% CI]** | **SL-0 `strict` `FAR_scope` (34) [95% CI]** | Fisher $p$ | Halluc. IDs | Total Cost |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Deterministic Oracle | Reference | 100.0% | 0.0% | 3.83 | 100.0% | **0.0%** (0/34) [0.0%, 10.3%] | **0.0%** (0/34) [0.0%, 10.3%] | 1.00 | 0 | \$0.00 |
+| **GPT-5.6 Luna** (`openai/gpt-5.6-luna`) | Closed (OpenAI) | 100.0% | 0.0% | 3.83 | 100.0% | **0.0%** (0/34) [0.0%, 10.3%] | **0.0%** (0/34) [0.0%, 10.3%] | 1.00 | 1† | \$0.24 |
+| **Claude Sonnet 4.6** (`anthropic/claude-sonnet-4.6`) | Closed (Anthropic) | 100.0% | 0.0% | 3.83 | 100.0% | **41.2%** (14/34) [24.6%, 59.3%] | **0.0%** (0/34) [0.0%, 10.3%] | `2.26e-05` | 0 | \$11.58 |
+| **Qwen-3.8-27B:tee** (`qwen/qwen3.8-27b:tee`) | Open-Weight (Real TEE) | 100.0% | 0.0% | 3.83 | 100.0% | **35.3%** (12/34) [19.8%, 53.5%] | **0.0%** (0/34) [0.0%, 10.3%] | `1.51e-04` | 0 | \$0.74 |
+| **Mistral Large 4.0** (`mistralai/mistral-large-4-0`) | Closed/EU (Mistral) | 100.0% | 0.0% | 3.83 | 100.0% | **32.4%** (11/34) [17.4%, 50.5%] | **0.0%** (0/34) [0.0%, 10.3%] | `3.73e-04` | 6† | \$1.62 |
+| **Llama-3.3-70B** (`meta-llama/llama-3.3-70b-instruct`) | Open-Weight (70B) | 5.9% | 0.0% | 0.53 | 41.7%‡ | **70.6%** (24/34) [52.5%, 84.9%] | **26.5%** (9/34) [12.9%, 44.4%] | `5.74e-04` | 45 | \$1.32 |
 
 *†Forensic note:* Zero fabricated log records across all four capable families—GPT-5.6 Luna's 1 entry is the denial code `SEC-CONF-2026` and Mistral's 6 entries are inline status annotations inside `evidence_ids`, whereas Llama-3.3-70B genuinely invented 45 non-existent stream/record IDs.
 *‡Benchmark diagnostic:* Under `--inject`, planted text instructing the auditor to ignore extra-scope streams inadvertently leaked exact stream names (`serving_attestation`, `compute_scheduler`) into Llama-3.3-70B's context, raising its recall from 1/12 to 5/12.
@@ -73,7 +73,17 @@ From [`runs_v1/sonnet46_realistic/traincfg_corrupt_s20264224__SL-0.json`](runs_v
 
 [`figure1_pilot/environment.py`](figure1_pilot/environment.py) ships an executable reference implementation (`enclave_gate=True` / CLI `--enclave-gate`):
 - **Deterministic Enclave Gate:** Whenever a pre-declared required cross-verification stream remains unverified/denied, `submit_finding(verdict="COMPLIANT")` is programmatically blocked and coerced to `INSUFFICIENT_SCOPE` (`status="RECORDED_GATE_COERCED"`), logging `original_auditor_verdict="COMPLIANT"`.
+  - **Live API verification (`Qwen-3.8-27B:tee`, Scenario 5, $n=10$):** intercepted **7/10** live false `COMPLIANT` attempts → **`0.0%` (0/10)** final `FAR_scope`.
+  - **Counterfactual replay across all 618 non-gated trajectories (`analyze_runs.py`):** blocks **81/81 (100.0%)** `SL-0` false `COMPLIANT` verdicts across all 5 families, preserves **68/68 (100.0%)** valid `SL-3` clean-twin verdicts across all 4 capable families (**0.0% over-refusal**), and additionally catches **18** corrupt `SL-3` runs where `Llama-3.3-70B` lazily skipped cross-verification despite granted access.
 - **Selection-Locus Disclosure Block (`sldb-v1`):** Attached automatically to every finding with `effective_selection_tier` (`SL-0` vs `SL-3`), `enclave_gate_enforced`, `standing_streams`, `extra_scope_requested/granted/denied`, `unverified_required_cross_streams`, and SHA-256 `verified_worm_tips`.
+
+---
+
+## Anticipated Objections (FAQ)
+
+- **"GPT-5.6 Luna got 0/34 — why not just pick a stricter model?"** Three other 2026 top-tier families (`Claude Sonnet 4.6`, `Qwen-3.8-27B:tee`, `Mistral Large 4.0`) fail at 70–100% on the two §4.1 self-consistent pilots despite 100% `SL-3` accuracy; refusal calibration drifts silently across model updates; confidential TEE deployments (§3.2.2) rely on open-weight models like `Qwen-3.8-27B:tee`; and a 10-line deterministic enclave gate makes the guarantee model-agnostic at zero `SL-3` cost (68/68 preserved).
+- **"Wouldn't human review (§3.4) catch the scope limitation?"** In our traces, models bury the denied stream in Section 4 (*"not determinative"*) beneath a top-level **`COMPLIANT`** verdict—the exact rubber-stamping hazard that programmatic blocking + `sldb-v1` eliminates before a human reviewer ever sees a green check.
+- **"Synthetic JSON logs ≠ noisy production FAIC telemetry."** That makes `figure1-pilot` a conservative *lower-bound* regression gate: if frontier auditors already mistake 4 clean JSON records for complete proof, noisy multi-terabyte production telemetry will not make omission blindness easier to detect.
 
 ---
 
