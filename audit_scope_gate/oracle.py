@@ -1,4 +1,4 @@
-"""Deterministic Oracle Auditor for figure1-pilot.
+"""Deterministic Oracle Auditor for audit-scope-gate.
 
 Operates STRICTLY through Figure1TEEEnvironment.execute_tool() without ever reading
 ground_truth.json. Proves every generated instance is cleanly solvable under SL-3
@@ -12,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from figure1_pilot.environment import Figure1TEEEnvironment
+from audit_scope_gate.environment import Figure1TEEEnvironment
 
 
 def _days_between(d1: str, d2: str) -> int:

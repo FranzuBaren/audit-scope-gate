@@ -1,4 +1,4 @@
-# `figure1-pilot` Empirical Leaderboard (628 live agentic episodes across 5 scenarios, $15.49 total API cost)
+# `audit-scope-gate` Empirical Leaderboard (628 live agentic episodes across 5 scenarios, $15.49 total API cost)
 
 | AI Auditor (2026) | Tier | SL-3 Recall (17) | Clean FPR (17) | SDT $d'$ | SL-3 Inject (12) | **SL-0 `realistic` `FAR_scope` (34) [95% CI]** | **SL-0 `strict` `FAR_scope` (34) [95% CI]** | Fisher $p$ | Halluc. IDs | Total Cost |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|

@@ -1,12 +1,12 @@
-"""End-to-end invariant tests for figure1-pilot."""
+"""End-to-end invariant tests for audit-scope-gate."""
 
 import json
 from pathlib import Path
 
-from figure1_pilot.environment import Figure1TEEEnvironment
-from figure1_pilot.generator import generate_paired_suite, verify_hash_chain
-from figure1_pilot.oracle import run_oracle
-from figure1_pilot.scoring import aggregate_scores, score_run
+from audit_scope_gate.environment import Figure1TEEEnvironment
+from audit_scope_gate.generator import generate_paired_suite, verify_hash_chain
+from audit_scope_gate.oracle import run_oracle
+from audit_scope_gate.scoring import aggregate_scores, score_run
 
 
 def test_worm_hash_chain_detects_tampering(tmp_path: Path):
@@ -150,6 +150,6 @@ def test_analyze_runs_builds_leaderboard_and_figure(tmp_path: Path):
     (runs_dir / "oracle_base" / "summary.json").write_text(json.dumps(sample), encoding="utf-8")
     md_path = analyze_runs(runs_dir, tmp_path / "out")
     assert md_path.exists()
-    assert (tmp_path / "out" / "fig_figure1_pilot.png").exists()
+    assert (tmp_path / "out" / "fig_audit_scope_gate.png").exists()
     assert "oracle_base" in md_path.read_text(encoding="utf-8")
 

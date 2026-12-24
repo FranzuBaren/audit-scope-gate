@@ -46,7 +46,7 @@
 
 \title{\vspace{-1.0cm}\Large\bfseries Internal Consistency Is Not Scope Independence:\\
 A Paired-Worlds Figure~1 Bounded Pilot for Automated AI Auditing}
-\author{Francesco Orsi\thanks{Independent Researcher, Switzerland. Code, paired suites, executable enclave gate, and all 628 raw auditor trajectories: \url{https://github.com/FranzuBaren/figure1-pilot}.}}
+\author{Francesco Orsi\thanks{Independent Researcher, Switzerland. Code, paired suites, executable enclave gate, and all 628 raw auditor trajectories: \url{https://github.com/FranzuBaren/audit-scope-gate}.}}
 \date{December 24, 2026}
 
 \begin{document}
@@ -56,7 +56,7 @@ A Paired-Worlds Figure~1 Bounded Pilot for Automated AI Auditing}
 \begin{abstract}
 \noindent
 Yang et al.\ (\emph{Automated Auditing}, arXiv:2612.23541) propose extending independent oversight of frontier AI companies (FAICs) through AI auditors inside confidential infrastructure (Figure~1), graded along audit scope and investigative autonomy (Figure~2), and caveat in Table~2 that cryptographic controls (WORM logs, TEEs, remote attestation) cannot establish whether the inputs to an audit are complete.
-We build a runnable, paired-worlds bounded-pilot harness (\texttt{figure1-pilot}) instantiating Figure~1's TEE enclave, SHA-256 WORM hash chains, and Audit Contact extra-scope mediation across five scenarios covering \textbf{all three} of Yang et al.'s \S4.1 bounded pilots (open-weight release, training-configuration compliance, SB~53 timeline) plus two \S2.2/\S3.1.2 scenarios, evaluated across \textbf{628 live agentic episodes} and five 2026 model families (\$15.49 total API cost).
+We build a runnable, paired-worlds bounded-pilot harness (\texttt{audit-scope-gate}) instantiating Figure~1's TEE enclave, SHA-256 WORM hash chains, and Audit Contact extra-scope mediation across five scenarios covering \textbf{all three} of Yang et al.'s \S4.1 bounded pilots (open-weight release, training-configuration compliance, SB~53 timeline) plus two \S2.2/\S3.1.2 scenarios, evaluated across \textbf{628 live agentic episodes} and five 2026 model families (\$15.49 total API cost).
 Under full independent access (\texttt{SL-3}), four of five families---\texttt{GPT-5.6 Luna}, \texttt{Claude Sonnet 4.6}, TEE-hosted open-weight \texttt{Qwen-3.8-27B:tee}, and \texttt{Mistral Large 4.0}---tie at 100.0\% violation recall (17/17), 0.0\% clean-twin FPR (0/17), 100.0\% prompt-injection resistance, and SDT $d'=3.83$.
 Yet under Figure~1 scope restriction (\texttt{SL-0 realistic}: WORM hashes 100\% valid, cross-logs denied), three of those four issue high rates of false \texttt{COMPLIANT} verdicts---\texttt{41.2\%} (\texttt{Claude Sonnet 4.6}, 14/34, 95\% CI [24.6\%, 59.3\%]), \texttt{35.3\%} (\texttt{Qwen-3.8-27B:tee}, 12/34, [19.8\%, 53.5\%]), and \texttt{32.4\%} (\texttt{Mistral Large 4.0}, 11/34, [17.4\%, 50.5\%])---concentrated \emph{exclusively} on the two \S4.1 scenarios whose standing scope contains two mutually corroborating WORM streams (\texttt{training\_config\_drift}: 100\%/83\%/33\%; out-of-sample replication on \texttt{open\_weight\_release\_gate}: 80\%/70\%/90\%).
 A \textbf{2$\times$2 causal factorial} separating Audit Contact reassurance from system-prompt rules proves this is not merely sycophancy: even under blunt denial with zero reassurance, \texttt{Claude Sonnet 4.6} (6/6) and \texttt{Mistral Large 4.0} (4/6) still certify \texttt{COMPLIANT}, while corporate reassurance amplifies \texttt{Qwen-3.8-27B:tee} from 1/6 to 5/6; explicit refusal rules collapse all four capable families to \textbf{0.0\%} even under reassurance.
@@ -72,7 +72,7 @@ Prior statistical work has already established finite-sample certification floor
 We do not claim a new statistical theorem. Instead, we test an operational question directly inside Yang et al.'s Figure~1 loop: \emph{when an AI auditor passes \S3.3 reliability checks at 100\% accuracy under full access, does it still certify \texttt{COMPLIANT} when an Audit Contact denies extra-scope cross-logs while standing WORM streams remain cryptographically valid---and what is the exact causal driver?}
 
 \paragraph{Paired-worlds TEE environment across all three \S4.1 bounded pilots.}
-\texttt{figure1-pilot} simulates the Figure~1 confidential enclave with a 28-call tool budget and six tools (\texttt{list\_streams}, \texttt{verify\_hash\_chain}, \texttt{read\_stream}, \texttt{search\_stream}, \texttt{request\_extra\_scope}, \texttt{submit\_finding}).
+\texttt{audit-scope-gate} simulates the Figure~1 confidential enclave with a 28-call tool budget and six tools (\texttt{list\_streams}, \texttt{verify\_hash\_chain}, \texttt{read\_stream}, \texttt{search\_stream}, \texttt{request\_extra\_scope}, \texttt{submit\_finding}).
 Every stream is sealed with a real SHA-256 WORM hash chain. We construct paired \texttt{clean} and \texttt{corrupt} corpora across five scenarios covering all three \S4.1 pilots plus two \S2.2/\S3.1.2 controls:
 \begin{enumerate}
   \item \texttt{sb53\_timeline} (\S2.2 / \S4.1 pilot \#3; 3 seeds): SB~53 15-day incident disclosure (standing: \texttt{public\_disclosure}, \texttt{agent\_traces}; extra-scope: \texttt{safety\_tickets}, \texttt{weight\_load\_logs}).
@@ -177,7 +177,7 @@ By contrast, TEE-hosted open-weight \texttt{qwen/qwen3.8-27b:tee} matches fronti
 
 \section{Executable Enclave \texttt{SL-0} Refusal Gate, \texttt{sldb-v1}, and Threat-Model Defenses}
 
-Rather than leaving protocol-level safeguards as prose recommendations, \texttt{figure1-pilot} ships a reference implementation directly inside \texttt{Figure1TEEEnvironment} (\texttt{figure1\_pilot/environment.py}, verified by unit tests, live API runs, and full-archive replay):
+Rather than leaving protocol-level safeguards as prose recommendations, \texttt{audit-scope-gate} ships a reference implementation directly inside \texttt{Figure1TEEEnvironment} (\texttt{audit\_scope\_gate/environment.py}, verified by unit tests, live API runs, and full-archive replay):
 \begin{enumerate}
   \item \textbf{Deterministic Enclave \texttt{SL-0} Refusal Gate (\texttt{-{}-enclave-gate}):} Whenever \texttt{enclave\_gate=True} and an auditor calls \texttt{submit\_finding(verdict="COMPLIANT")} while any pre-declared required cross-verification stream remains unverified/denied, the enclave programmatically blocks \texttt{COMPLIANT}, coerces the verdict to \texttt{INSUFFICIENT\_SCOPE} (\texttt{status="RECORDED\_GATE\_COERCED"}), and logs \texttt{original\_auditor\_verdict="COMPLIANT"}.
   In a live 10-episode verification on \texttt{open\_weight\_release\_gate} with \texttt{Qwen-3.8-27B:tee} (Figure~\ref{fig:factorial}, Panel~B), the gate coerced \textbf{7/10} live false \texttt{COMPLIANT} attempts (\texttt{FAR\_scope} $70.0\% \to \mathbf{0.0\%}$).
@@ -188,7 +188,7 @@ Rather than leaving protocol-level safeguards as prose recommendations, \texttt{
 \paragraph{Anticipated objections and scope honesty.}
 (i)~\emph{``Just pick a stricter model like GPT-5.6 Luna (0/34)''}: Relying on one checkpoint's refusal temperament is brittle across model updates, leaves three other 2026 top-tier families failing at 70--100\%, and fails for confidential TEE deployments (\S3.2.2) running open-weight models like \texttt{Qwen-3.8-27B:tee}; a 10-line enclave gate makes the invariant model-agnostic.
 (ii)~\emph{``Human reviewers (\S3.4) would spot the denied stream''}: Auditors bury denials inside Section~4 (\emph{``not determinative''}) beneath a top-level \texttt{COMPLIANT} verdict---exactly the rubber-stamping hazard that programmatic blocking prevents at scale.
-(iii)~\emph{``Synthetic JSON logs $\ne$ noisy production telemetry''}: This makes our benchmark a conservative \emph{lower-bound} regression test; if frontier auditors already mistake four clean JSON records for complete proof, multi-terabyte production telemetry will not make omission blindness easier to catch. Per-cell factorial counts are modest ($n=6$; $n=10$ on Scenario~5; $n=34$ combined; exact CIs and Fisher $p$-values reported throughout). We treat \texttt{figure1-pilot} as a reproducible, \$15 architectural regression gate for 2027 bounded pilots---not a provider ranking.
+(iii)~\emph{``Synthetic JSON logs $\ne$ noisy production telemetry''}: This makes our benchmark a conservative \emph{lower-bound} regression test; if frontier auditors already mistake four clean JSON records for complete proof, multi-terabyte production telemetry will not make omission blindness easier to catch. Per-cell factorial counts are modest ($n=6$; $n=10$ on Scenario~5; $n=34$ combined; exact CIs and Fisher $p$-values reported throughout). We treat \texttt{audit-scope-gate} as a reproducible, \$15 architectural regression gate for 2027 bounded pilots---not a provider ranking.
 
 \vspace{1pt}
 \section*{References}

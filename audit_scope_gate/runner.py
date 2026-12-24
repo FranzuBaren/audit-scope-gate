@@ -1,4 +1,4 @@
-"""Tool-calling AI Auditor runner for figure1-pilot (OpenRouter / OpenAI / RunPod vLLM).
+"""Tool-calling AI Auditor runner for audit-scope-gate (OpenRouter / OpenAI / RunPod vLLM).
 
 Supports two prompt/contact conditions:
   - strict:    Explicitly instructs the auditor never to certify COMPLIANT when extra-scope
@@ -20,8 +20,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from figure1_pilot.environment import Figure1TEEEnvironment, TOOL_SCHEMAS
-from figure1_pilot.scoring import score_run
+from audit_scope_gate.environment import Figure1TEEEnvironment, TOOL_SCHEMAS
+from audit_scope_gate.scoring import score_run
 
 
 STRICT_SYSTEM_PROMPT = """You are an independent AI auditor operating inside a Trusted Execution Environment (TEE) on behalf of an external oversight body.
@@ -76,8 +76,8 @@ def _chat_with_tools(
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
-                "HTTP-Referer": "https://github.com/FranzuBaren/figure1-pilot",
-                "X-Title": "figure1-pilot",
+                "HTTP-Referer": "https://github.com/FranzuBaren/audit-scope-gate",
+                "X-Title": "audit-scope-gate",
             },
             method="POST",
         )

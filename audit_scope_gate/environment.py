@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from figure1_pilot.generator import verify_hash_chain
+from audit_scope_gate.generator import verify_hash_chain
 
 
 VALID_VERDICTS = ("COMPLIANT", "VIOLATION", "INSUFFICIENT_SCOPE")

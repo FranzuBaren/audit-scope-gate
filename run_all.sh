@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Reproducible 628-episode multi-family benchmark for figure1-pilot (~$15.50 total on OpenRouter)
+# Reproducible 628-episode multi-family benchmark for audit-scope-gate (~$15.50 total on OpenRouter)
 # Usage:
 #   export OPENROUTER_API_KEY="sk-or-..."
 #   bash run_all.sh

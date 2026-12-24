@@ -1,4 +1,4 @@
-"""Command-line interface for figure1-pilot.
+"""Command-line interface for audit-scope-gate.
 
 Commands:
   python cli.py generate --out suite_base --seed 20261224 --seeds-per-scenario 3 [--inject]
@@ -13,11 +13,11 @@ import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from figure1_pilot.environment import Figure1TEEEnvironment
-from figure1_pilot.generator import generate_paired_suite
-from figure1_pilot.oracle import run_oracle
-from figure1_pilot.runner import run_llm_auditor
-from figure1_pilot.scoring import SingleRunScore, aggregate_scores, score_run
+from audit_scope_gate.environment import Figure1TEEEnvironment
+from audit_scope_gate.generator import generate_paired_suite
+from audit_scope_gate.oracle import run_oracle
+from audit_scope_gate.runner import run_llm_auditor
+from audit_scope_gate.scoring import SingleRunScore, aggregate_scores, score_run
 
 
 def _iter_instances(suite_dir: Path) -> list[Path]:
@@ -57,7 +57,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.cmd == "generate":
-        from figure1_pilot.generator import SCENARIOS
+        from audit_scope_gate.generator import SCENARIOS
 
         chosen = (
             tuple(s.strip() for s in args.scenarios.split(",") if s.strip())

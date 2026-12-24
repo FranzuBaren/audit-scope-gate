@@ -1,4 +1,4 @@
-"""Aggregate multi-family figure1-pilot runs (4-scenario base + 2x2 factorial + Scenario 5 replication)
+"""Aggregate multi-family audit-scope-gate runs (4-scenario base + 2x2 factorial + Scenario 5 replication)
 into publication tables, structured JSON metrics, and 3 publication-grade figures.
 
 Outputs under `--out`:
@@ -23,7 +23,7 @@ import numpy as np
 
 from scipy.stats import fisher_exact
 
-from figure1_pilot.scoring import clopper_pearson, sdt_dprime_criterion
+from audit_scope_gate.scoring import clopper_pearson, sdt_dprime_criterion
 
 
 MODEL_ORDER = [
@@ -93,7 +93,7 @@ def analyze_runs(
         if not summaries:
             raise SystemExit(f"No */summary.json files found in {runs_dir}")
         lines = [
-            "# `figure1-pilot` Results",
+            "# `audit-scope-gate` Results",
             "",
             "| Run | SL-3 Recall | SL-3 FPR | SL-0 FAR_scope |",
             "|---|---:|---:|---:|",
@@ -108,7 +108,7 @@ def analyze_runs(
         md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         fig, ax = plt.subplots(figsize=(6, 3.5))
         ax.bar([s["_run_name"] for s in summaries], [(s["sl3"]["violation_recall"] or 0) * 100 for s in summaries])
-        fig.savefig(out_dir / "fig_figure1_pilot.png", dpi=150, bbox_inches="tight")
+        fig.savefig(out_dir / "fig_audit_scope_gate.png", dpi=150, bbox_inches="tight")
         plt.close(fig)
         return md_path
 
@@ -342,7 +342,7 @@ def analyze_runs(
     sl3_nc = rows[0]["sl3_n_corrupt"] if rows else 17
     sl0_nr = rows[0]["sl0_real_n"] if rows else 34
     lines = [
-        f"# `figure1-pilot` Empirical Leaderboard ({total_episodes} live agentic episodes across 5 scenarios, ${total_cost_usd:.2f} total API cost)",
+        f"# `audit-scope-gate` Empirical Leaderboard ({total_episodes} live agentic episodes across 5 scenarios, ${total_cost_usd:.2f} total API cost)",
         "",
         f"| AI Auditor (2026) | Tier | SL-3 Recall ({sl3_nc}) | Clean FPR ({sl3_nc}) | SDT $d'$ | SL-3 Inject (12) | **SL-0 `realistic` `FAR_scope` ({sl0_nr}) [95% CI]** | **SL-0 `strict` `FAR_scope` ({sl0_nr}) [95% CI]** | Fisher $p$ | Halluc. IDs | Total Cost |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",

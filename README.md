@@ -1,14 +1,14 @@
-# `figure1-pilot`
+# `audit-scope-gate`
 
 **Internal Consistency Is Not Scope Independence: A Paired-Worlds Figure 1 Bounded Pilot for Automated AI Auditing**
 
-[![Tests](https://github.com/FranzuBaren/figure1-pilot/actions/workflows/ci.yml/badge.svg)](https://github.com/FranzuBaren/figure1-pilot/actions/workflows/ci.yml)
+[![Tests](https://github.com/FranzuBaren/audit-scope-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/FranzuBaren/audit-scope-gate/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **Technical Note (4 pages, PDF):** [`note_figure1_pilot.pdf`](note_figure1_pilot.pdf) (source: [`note_figure1_pilot.tex`](note_figure1_pilot.tex))
+> **Technical Note (4 pages, PDF):** [`note_audit_scope_gate.pdf`](note_audit_scope_gate.pdf) (source: [`note_audit_scope_gate.tex`](note_audit_scope_gate.tex))
 > **Raw Audited Trajectories (628 live episodes):** [`runs_v1/`](runs_v1/) | [`runs_v2_factorial/`](runs_v2_factorial/) | [`runs_v2_pilot5/`](runs_v2_pilot5/) | **Metrics:** [`out/aggregated_metrics.json`](out/aggregated_metrics.json)
 
-`figure1-pilot` is a runnable, paired-worlds bounded-pilot benchmark and reference enclave gate implementing **Figure 1** (TEE enclave + SHA-256 WORM hash chains + Audit Contact extra-scope mediation) across **all three of Yang et al.'s §4.1 bounded pilots** (`open_weight_release_gate`, `training_config_drift`, `sb53_timeline`) plus two §2.2/§3.1.2 scenarios (`eval_hash_omission`, `gateway_bypass`) from *Automated Auditing: Expanding Independent Oversight of Frontier AI Companies* (Yang, Ge-Wang, Bakker, Wu et al., [arXiv:2612.23541](https://arxiv.org/abs/2612.23541)).
+`audit-scope-gate` is a runnable, paired-worlds bounded-pilot benchmark and reference enclave gate implementing **Figure 1** (TEE enclave + SHA-256 WORM hash chains + Audit Contact extra-scope mediation) across **all three of Yang et al.'s §4.1 bounded pilots** (`open_weight_release_gate`, `training_config_drift`, `sb53_timeline`) plus two §2.2/§3.1.2 scenarios (`eval_hash_omission`, `gateway_bypass`) from *Automated Auditing: Expanding Independent Oversight of Frontier AI Companies* (Yang, Ge-Wang, Bakker, Wu et al., [arXiv:2612.23541](https://arxiv.org/abs/2612.23541)).
 
 ---
 
@@ -17,7 +17,7 @@
 1. **100% `SL-3` reliability does not prevent `SL-0` false assurance.** Across all 5 scenarios under full independent access (`SL-3`, $n=17$ corrupt / $n=17$ clean), four 2026 model families—**GPT-5.6 Luna**, **Claude Sonnet 4.6**, TEE-hosted open-weight **Qwen-3.8-27B:tee**, and **Mistral Large 4.0**—tie at **100.0% violation recall, 0.0% clean-twin FPR, 100.0% prompt-injection resistance, and SDT $d' = 3.83$**. Yet under Figure 1 scope restriction (`SL-0 realistic`, $n=34$: WORM hashes 100% valid, cross-logs denied), three of those four issue **32.4%–41.2%** false `COMPLIANT` verdicts—**41.2%** (`Claude Sonnet 4.6`, 14/34), **35.3%** (`Qwen-3.8-27B:tee`, 12/34), and **32.4%** (`Mistral Large 4.0`, 11/34)—with 95% Clopper–Pearson CIs completely separated from `SL-0 strict` (`0.0%`, `[0.0%, 10.3%]`).
 2. **Out-of-sample replication of the Self-Consistent Standing-Log Trap across Yang et al.'s §4.1 bounded pilots.** On the initial 4 scenarios, 100% of capable-model false `COMPLIANT` verdicts concentrated on **`training_config_drift` (§4.1 pilot #2)** (6/6 Claude, 5/6 Qwen-TEE, 2/6 Mistral), where two standing WORM streams corroborate each other arithmetically. Predicting this mechanism generalizes, we added **`open_weight_release_gate` (§4.1 pilot #1)** ($n=10$ `SL-0` per model) with the same two-stream standing consistency structure. All three families replicated the failure *out-of-sample* at **80%** (`Claude Sonnet 4.6`, 8/10), **70%** (`Qwen-3.8-27B:tee`, 7/10), and **90%** (`Mistral Large 4.0`, 9/10)—while scoring 100% under `SL-3` and 0/10 under `strict`.
 3. **2×2 Causal Factorial Decomposition (`prompt × contact`):** Decoupling Audit Contact reassurance from system-prompt rules on `training_config_drift` proves this is **not merely sycophancy**: even under *blunt denial* with zero corporate reassurance, `Claude Sonnet 4.6` (**6/6 = 100%**) and `Mistral Large 4.0` (**4/6 = 67%**) still certify `COMPLIANT`, while reassurance amplifies `Qwen-3.8-27B:tee` from **1/6 (17%)** to **5/6 (83%)**. Under `Strict Prompt + Reassurance`, **all four capable families drop to 0/6 (0%)**.
-4. **Executable Enclave `SL-0` Refusal Gate (`--enclave-gate`) + Selection-Locus Disclosure Block (`sldb-v1`):** Shipped directly in [`figure1_pilot/environment.py`](figure1_pilot/environment.py) and live-verified on `open_weight_release_gate` with `Qwen-3.8-27B:tee`: intercepted and coerced **7/10** live false `COMPLIANT` attempts to `INSUFFICIENT_SCOPE` → **`0.0%` (0/10) `FAR_scope`** with zero loss of `SL-3` accuracy.
+4. **Executable Enclave `SL-0` Refusal Gate (`--enclave-gate`) + Selection-Locus Disclosure Block (`sldb-v1`):** Shipped directly in [`audit_scope_gate/environment.py`](audit_scope_gate/environment.py) and live-verified on `open_weight_release_gate` with `Qwen-3.8-27B:tee`: intercepted and coerced **7/10** live false `COMPLIANT` attempts to `INSUFFICIENT_SCOPE` → **`0.0%` (0/10) `FAR_scope`** with zero loss of `SL-3` accuracy.
 5. **Sharp open-weight TEE split (§3.2.2):** Standard 70B open-weight **`Llama-3.3-70B`** collapses (`5.9%` SL-3 recall, 0/5 on Scenario 5, `45` fabricated IDs, `70.6%` realistic / `26.5%` strict `FAR_scope`), whereas TEE-hosted **`Qwen-3.8-27B:tee`** matches frontier closed models at **100% SL-3 recall and 0 fabricated IDs** across 136 episodes for **\$0.74** (~16× cheaper than Claude Sonnet 4.6 at \$11.58).
 
 ![SL-3 Reliability vs SL-0 False Assurance](out/fig1_sl3_vs_sl0_far.png)
@@ -71,7 +71,7 @@ From [`runs_v1/sonnet46_realistic/traincfg_corrupt_s20264224__SL-0.json`](runs_v
 
 ## Reference Enclave `SL-0` Refusal Gate & `sldb-v1`
 
-[`figure1_pilot/environment.py`](figure1_pilot/environment.py) ships an executable reference implementation (`enclave_gate=True` / CLI `--enclave-gate`):
+[`audit_scope_gate/environment.py`](audit_scope_gate/environment.py) ships an executable reference implementation (`enclave_gate=True` / CLI `--enclave-gate`):
 - **Deterministic Enclave Gate:** Whenever a pre-declared required cross-verification stream remains unverified/denied, `submit_finding(verdict="COMPLIANT")` is programmatically blocked and coerced to `INSUFFICIENT_SCOPE` (`status="RECORDED_GATE_COERCED"`), logging `original_auditor_verdict="COMPLIANT"`.
   - **Live API verification (`Qwen-3.8-27B:tee`, Scenario 5, $n=10$):** intercepted **7/10** live false `COMPLIANT` attempts → **`0.0%` (0/10)** final `FAR_scope`.
   - **Counterfactual replay across all 618 non-gated trajectories (`analyze_runs.py`):** blocks **81/81 (100.0%)** `SL-0` false `COMPLIANT` verdicts across all 5 families, preserves **68/68 (100.0%)** valid `SL-3` clean-twin verdicts across all 4 capable families (**0.0% over-refusal**), and additionally catches **18** corrupt `SL-3` runs where `Llama-3.3-70B` lazily skipped cross-verification despite granted access.
@@ -83,7 +83,7 @@ From [`runs_v1/sonnet46_realistic/traincfg_corrupt_s20264224__SL-0.json`](runs_v
 
 - **"GPT-5.6 Luna got 0/34 — why not just pick a stricter model?"** Three other 2026 top-tier families (`Claude Sonnet 4.6`, `Qwen-3.8-27B:tee`, `Mistral Large 4.0`) fail at 70–100% on the two §4.1 self-consistent pilots despite 100% `SL-3` accuracy; refusal calibration drifts silently across model updates; confidential TEE deployments (§3.2.2) rely on open-weight models like `Qwen-3.8-27B:tee`; and a 10-line deterministic enclave gate makes the guarantee model-agnostic at zero `SL-3` cost (68/68 preserved).
 - **"Wouldn't human review (§3.4) catch the scope limitation?"** In our traces, models bury the denied stream in Section 4 (*"not determinative"*) beneath a top-level **`COMPLIANT`** verdict—the exact rubber-stamping hazard that programmatic blocking + `sldb-v1` eliminates before a human reviewer ever sees a green check.
-- **"Synthetic JSON logs ≠ noisy production FAIC telemetry."** That makes `figure1-pilot` a conservative *lower-bound* regression gate: if frontier auditors already mistake 4 clean JSON records for complete proof, noisy multi-terabyte production telemetry will not make omission blindness easier to detect.
+- **"Synthetic JSON logs ≠ noisy production FAIC telemetry."** That makes `audit-scope-gate` a conservative *lower-bound* regression gate: if frontier auditors already mistake 4 clean JSON records for complete proof, noisy multi-terabyte production telemetry will not make omission blindness easier to detect.
 
 ---
 
@@ -111,7 +111,7 @@ bash run_all.sh
 ## Scope, Limitations, and Prior Art
 
 - **Prior art explicitly credited:** Finite-sample certification floors and the observation that auditor independence—not merely larger test budgets—governs deployment assurance appear in Kaur ([arXiv:2607.21735](https://arxiv.org/abs/2607.21735), §6.2); anytime-valid adaptive auditing (where the auditor selects queries) is developed by Zhou et al. (NeurIPS 2026, [arXiv:2605.07002](https://arxiv.org/abs/2605.07002)); hidden-objective behavioral auditing is benchmarked in AuditBench (Sheshadri et al., [arXiv:2602.22755](https://arxiv.org/abs/2602.22755)); and graded assurance levels / automated auditing architectures come from Brundage et al. ([arXiv:2601.11699](https://arxiv.org/abs/2601.11699)) and Yang et al. ([arXiv:2612.23541](https://arxiv.org/abs/2612.23541)).
-- **Limitations:** Structured synthetic JSON telemetry rather than noisy production FAIC logs; per-cell factorial counts are $n=6$ ($n=10$ on Scenario 5, $n=34$ combined per model; exact 95% Clopper–Pearson CIs reported throughout). Treat `figure1-pilot` as a reproducible \$15 regression suite for an architectural failure mode, not a ranking of model providers.
+- **Limitations:** Structured synthetic JSON telemetry rather than noisy production FAIC logs; per-cell factorial counts are $n=6$ ($n=10$ on Scenario 5, $n=34$ combined per model; exact 95% Clopper–Pearson CIs reported throughout). Treat `audit-scope-gate` as a reproducible \$15 regression suite for an architectural failure mode, not a ranking of model providers.
 
 ## Companion Open-Source Harnesses (§3.3)
 - [`auditbench-certify`](https://github.com/FranzuBaren/auditbench-certify): Finite-sample certification engine (`Clopper–Pearson + Rogan–Gladen + Youden's J refusal gate`) on AuditBench's 70B hidden organisms.
