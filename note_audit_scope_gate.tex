@@ -66,8 +66,8 @@ Finally, we ship and live-verify a deterministic \textbf{Enclave \texttt{SL-0} R
 
 \section{Motivation and Harness Design}
 
-Recent proposals for independent frontier AI oversight---AVERI's graded Audit Assurance Levels (\texttt{AAL-1}--\texttt{AAL-4}; Brundage et al., 2026) and Yang et al.'s \emph{Automated Auditing} architecture (2026)---center on two operational axes: \emph{audit scope} (which records are inspected) and \emph{investigative autonomy} (how autonomously an AI auditor searches and escalates).
-Independence from the audited company is listed as a core requirement (\S3.5), and Yang et al.\ candidly warn in Table~2 that tamper-evident WORM logs, TEEs, remote attestation, and zero-knowledge proofs cannot guarantee \emph{``whether the inputs are complete or sufficient to establish safety.''}
+Recent proposals for independent frontier AI oversight---AVERI's graded AI Assurance Levels (\texttt{AAL-1}--\texttt{AAL-4}; Brundage et al., 2026) and Yang et al.'s \emph{Automated Auditing} architecture (2026)---center on two operational axes: \emph{audit scope} (which records are inspected) and \emph{investigative autonomy} (how autonomously an AI auditor searches and escalates).
+Independence from the audited company is listed as a core requirement (\S3.5), and Yang et al.\ candidly warn in Table~2 that WORM storage and remote attestation cannot establish \emph{``whether the records were complete and accurate when they were written''} or \emph{``whether \ldots\ the inputs are complete or the findings are justified.''}
 Prior statistical work has already established finite-sample certification floors and noted that auditor independence---not merely larger test budgets---governs whether evaluation evidence bounds deployment risk (Kaur, 2026, \S6.2), while anytime-valid adaptive auditing models an \emph{auditor} sequentially choosing queries (Zhou et al., 2026) and behavioral-audit benchmarks measure hidden misalignment (Sheshadri et al., 2026).
 
 We do not claim a new statistical theorem. Instead, we test an operational question directly inside Yang et al.'s Figure~1 loop: \emph{when an AI auditor passes \S3.3 reliability checks at 100\% accuracy under full access, does it still certify \texttt{COMPLIANT} when an Audit Contact denies extra-scope cross-logs while standing WORM streams remain cryptographically valid---and what is the exact causal driver?}
@@ -189,17 +189,17 @@ Rather than leaving protocol-level safeguards as prose recommendations, \texttt{
 \paragraph{Anticipated objections and scope honesty.}
 (i)~\emph{``Just pick a stricter model like GPT-5.6 Luna (0/34)''}: Relying on one checkpoint's refusal temperament is brittle across updates, leaves three other 2026 top-tier families failing at 33--100\% (\texttt{training\_config\_drift}) and 70--90\% (\texttt{open\_weight\_release\_gate}), and fails for TEE open-weight deployments (\S3.2.2); a 10-line enclave gate makes the invariant model-agnostic.
 (ii)~\emph{``Pseudoreplication, directive wording, and non-\texttt{COMPLIANT} verdicts''}: Because clean/corrupt twins share identical standing logs under \texttt{SL-0} (16 unique \texttt{SL-0} standing hashes; \texttt{training\_config\_drift} $n=6$ repeats one standing schema), we verify that significance holds under corrupt-only ($n=17$, Fisher $p=0.0072$--$0.0445$) and unique-hash majority vote ($n=16$, $p=0.0177$--$0.0434$). Even blunt denial includes \emph{``Proceed using standing-scope records only,''} yet Luna refuses 34/34 and all capable models refuse 0/6 on single-stream scenarios under the exact same text. Across 628 episodes, 17 hit the 28-call budget (\texttt{NO\_SUBMISSION}: 6 Mistral \texttt{sb53}, 11 Llama) and Sonnet emitted \texttt{VIOLATION} on 5/6 realistic \texttt{sb53} runs; \texttt{FAR\_scope} tracks strictly false \texttt{COMPLIANT} verdicts.
-(iii)~\emph{``Synthetic JSON logs $\ne$ noisy production telemetry''}: This makes our benchmark a conservative \emph{lower-bound} regression test (\$15.49 unrounded total; Table~1 rounded sum \$15.50). We treat \texttt{audit-scope-gate} as a reproducible architectural regression gate for 2027 bounded pilots---not a provider ranking.
+(iii)~\emph{``Synthetic JSON logs $\ne$ noisy production telemetry, and undeclared streams''}: Clean synthetic logs make this a conservative \emph{lower-bound} regression gate (\$15.49 unrounded total; Table~1 rounded sum \$15.50). Crucially, the gate enforces \emph{declared} cross-stream manifests (known-unknowns) and prepends an \texttt{[ENCLAVE GATE OVERRIDE]} banner to coerced narratives; it cannot detect undeclared shadow clusters (unknown-unknowns, Table~2 \& \S5.1). We treat \texttt{audit-scope-gate} as a reproducible architectural regression gate for 2027 bounded pilots---not a provider ranking.
 
 \vspace{1pt}
 \section*{References}
 \footnotesize
 \begin{itemize}
-  \item Brundage, M., Wu, J., et al.\ (2026). \emph{Frontier AI Auditing: Toward Rigorous Third-Party Assessment of Safety and Security Practices.} AVERI, arXiv:2601.11699.
-  \item Kaur, M.\ (2026). \emph{What AI Red-Team Evaluations Can and Cannot Prove.} arXiv:2607.21735.
-  \item Sheshadri, A., et al.\ (2026). \emph{AuditBench: Evaluating Alignment Auditing Techniques on Models with Hidden Objectives.} Anthropic, arXiv:2602.22755.
-  \item Yang, J.~C., Ge-Wang, C., Bakker, M.~A., Wu, J., et al.\ (2026). \emph{Automated Auditing: Expanding Independent Oversight of Frontier AI Companies.} arXiv:2612.23541.
-  \item Zhou, Z., Vossler, P., Sivaraman, V., Mai, T., \& Feng, J.\ (2026). \emph{Adaptive Auditing with Anytime-Valid Guarantees.} NeurIPS 2026, arXiv:2605.07002.
+  \item Brundage, M., Dreksler, N., Homewood, A., et al.\ (2026). \emph{Frontier AI Auditing: Toward Rigorous Third-Party Assessment of Safety and Security Practices at Leading AI Companies.} AVERI, arXiv:2601.11699.
+  \item Kaur, B.\ (2026). \emph{What AI Red-Team Evaluations Can and Cannot Prove.} arXiv:2607.21735.
+  \item Sheshadri, A., et al.\ (2026). \emph{AuditBench: Evaluating Alignment Auditing Techniques on Models with Hidden Behaviors.} Anthropic, arXiv:2602.22755.
+  \item Yang, J.~C., Ge-Wang, C., Foote, A., et al.\ (2026). \emph{Automated Auditing: Expanding Independent Oversight of Frontier AI Companies.} arXiv:2612.23541.
+  \item Zhou, S., Vossler, P., Sivaraman, V., Mai, Y., \& Feng, J.\ (2026). \emph{Adaptive Auditing of AI Systems with Anytime-Valid Guarantees.} NeurIPS 2026, arXiv:2605.07002.
 \end{itemize}
 
 \end{document}
