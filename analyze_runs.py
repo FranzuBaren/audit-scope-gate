@@ -533,7 +533,8 @@ def analyze_runs(
         p5_xs = np.arange(len(p5_names))
         p5_real = [(r["pilot5_sl0_real"]["far"] or 0.0) * 100.0 for r in cap_rows] + [0.0]
         p5_real_lo = [((r["pilot5_sl0_real"]["far"] or 0.0) - r["pilot5_sl0_real"]["ci"][0]) * 100.0 for r in cap_rows] + [0.0]
-        p5_real_hi = [(r["pilot5_sl0_real"]["ci"][1] - (r["pilot5_sl0_real"]["far"] or 0.0)) * 100.0 for r in cap_rows] + [30.85]
+        g_hi_pct = clopper_pearson(0, len(g_traces))[1] * 100.0 if g_traces else 0.0
+        p5_real_hi = [(r["pilot5_sl0_real"]["ci"][1] - (r["pilot5_sl0_real"]["far"] or 0.0)) * 100.0 for r in cap_rows] + [g_hi_pct]
         p5_str = [(r["pilot5_sl0_strict"]["far"] or 0.0) * 100.0 for r in cap_rows] + [0.0]
 
         colors_b = ["#dc2626"] * len(cap_rows) + ["#1d4ed8"]

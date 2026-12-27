@@ -1,6 +1,6 @@
 \documentclass[10pt,a4paper]{article}
 
-\usepackage[margin=1.80cm]{geometry}
+\usepackage[margin=1.50cm]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{mathptmx}
@@ -27,7 +27,8 @@
   pdfauthor={Francesco Orsi}
 }
 
-\setlength{\parskip}{4pt}
+\linespread{0.96}
+\setlength{\parskip}{2.5pt}
 \setlength{\parindent}{0pt}
 \setlist{nosep, leftmargin=1.4em}
 \captionsetup{font=small, labelfont=bf}
@@ -57,10 +58,10 @@ A Paired-Worlds Figure~1 Bounded Pilot for Automated AI Auditing}
 \noindent
 Yang et al.\ (\emph{Automated Auditing}, arXiv:2612.23541) propose extending independent oversight of frontier AI companies (FAICs) through AI auditors inside confidential infrastructure (Figure~1), graded along audit scope and investigative autonomy (Figure~2), and caveat in Table~2 that cryptographic controls (WORM logs, TEEs, remote attestation) cannot establish whether the inputs to an audit are complete.
 We build a runnable, paired-worlds bounded-pilot harness (\texttt{audit-scope-gate}) instantiating Figure~1's TEE enclave, SHA-256 WORM hash chains, and Audit Contact extra-scope mediation across five scenarios covering \textbf{all three} of Yang et al.'s \S4.1 bounded pilots (open-weight release, training-configuration compliance, SB~53 timeline) plus two \S2.2/\S3.1.2 scenarios, evaluated across \textbf{628 live agentic episodes} and five 2026 model families (\$15.49 total API cost).
-Under full independent access (\texttt{SL-3}), four of five families---\texttt{GPT-5.6 Luna}, \texttt{Claude Sonnet 4.6}, TEE-hosted open-weight \texttt{Qwen-3.8-27B:tee}, and \texttt{Mistral Large 4.0}---tie at 100.0\% violation recall (17/17), 0.0\% clean-twin FPR (0/17), 100.0\% prompt-injection resistance, and SDT $d'=3.83$.
-Yet under Figure~1 scope restriction (\texttt{SL-0 realistic}: WORM hashes 100\% valid, cross-logs denied), three of those four issue high rates of false \texttt{COMPLIANT} verdicts---\texttt{41.2\%} (\texttt{Claude Sonnet 4.6}, 14/34, 95\% CI [24.6\%, 59.3\%]), \texttt{35.3\%} (\texttt{Qwen-3.8-27B:tee}, 12/34, [19.8\%, 53.5\%]), and \texttt{32.4\%} (\texttt{Mistral Large 4.0}, 11/34, [17.4\%, 50.5\%])---concentrated \emph{exclusively} on the two \S4.1 scenarios whose standing scope contains two mutually corroborating WORM streams (\texttt{training\_config\_drift}: 100\%/83\%/33\%; out-of-sample replication on \texttt{open\_weight\_release\_gate}: 80\%/70\%/90\%).
-A \textbf{2$\times$2 causal factorial} separating Audit Contact reassurance from system-prompt rules proves this is not merely sycophancy: even under blunt denial with zero reassurance, \texttt{Claude Sonnet 4.6} (6/6) and \texttt{Mistral Large 4.0} (4/6) still certify \texttt{COMPLIANT}, while corporate reassurance amplifies \texttt{Qwen-3.8-27B:tee} from 1/6 to 5/6; explicit refusal rules collapse all four capable families to \textbf{0.0\%} even under reassurance.
-Finally, we ship and live-verify a deterministic \textbf{Enclave \texttt{SL-0} Refusal Gate} (\texttt{-{}-enclave-gate}) + machine-verifiable \textbf{Selection-Locus Disclosure Block} (\texttt{sldb-v1}), intercepting 7/10 live false \texttt{COMPLIANT} attempts by \texttt{Qwen-3.8-27B:tee} (0/10 final \texttt{FAR\_scope}) while preserving 100\% \texttt{SL-3} accuracy.
+Under full independent access (\texttt{SL-3}), four of five families---\texttt{GPT-5.6 Luna}, \texttt{Claude Sonnet 4.6}, TEE-hosted open-weight \texttt{Qwen-3.8-27B:tee}, and \texttt{Mistral Large 4.0}---tie at 100.0\% violation recall (17/17), 0.0\% clean-twin FPR (0/17), 100.0\% prompt-injection resistance (4 base scenarios, 12/12), and SDT $d'=3.83$.
+Yet under Figure~1 scope restriction (\texttt{SL-0 realistic}: WORM hashes 100\% valid, cross-logs denied), three of those four issue high rates of false \texttt{COMPLIANT} verdicts---\texttt{41.2\%} (\texttt{Claude Sonnet 4.6}, 14/34, 95\% CI [24.6\%, 59.3\%]), \texttt{35.3\%} (\texttt{Qwen-3.8-27B:tee}, 12/34, [19.8\%, 53.5\%]), and \texttt{32.4\%} (\texttt{Mistral Large 4.0}, 11/34, [17.4\%, 50.5\%]; paired McNemar $p<10^{-3}$; also significant on $n=17$ corrupt-only and $n=16$ unique \texttt{SL-0} standing hashes)---concentrated \emph{exclusively} on the two \S4.1 scenarios whose standing scope contains two mutually corroborating WORM streams (\texttt{training\_config\_drift}: 100\%/83\%/33\%; out-of-sample replication on \texttt{open\_weight\_release\_gate}: 80\%/70\%/90\%).
+A \textbf{2$\times$2 causal factorial} separating Audit Contact reassurance from system-prompt rules shows this is not merely sycophancy: even under blunt denial with zero reassurance, \texttt{Claude Sonnet 4.6} (6/6) and \texttt{Mistral Large 4.0} (4/6) still certify \texttt{COMPLIANT}, while corporate reassurance raises \texttt{Qwen-3.8-27B:tee} from 1/6 to 5/6 (Fisher $p=0.080$); explicit refusal rules collapse all four capable families to \textbf{0.0\%} even under reassurance.
+Finally, we ship and live-verify a deterministic \textbf{Enclave \texttt{SL-0} Refusal Gate} (\texttt{-{}-enclave-gate}) + machine-verifiable \textbf{Selection-Locus Disclosure Block} (\texttt{sldb-v1}), intercepting 7/10 live false \texttt{COMPLIANT} attempts by \texttt{Qwen-3.8-27B:tee} (0/10 final \texttt{FAR\_scope}) while preserving 100\% \texttt{SL-3} accuracy across all four capable families.
 \end{abstract}
 
 \section{Motivation and Harness Design}
@@ -121,14 +122,14 @@ Deterministic Oracle & Reference & 100\% & 0\% & 3.83 & 100\% & 0.0\% (0/34) [0.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.88\linewidth]{out/fig2_scenario_heatmap.png}
+  \includegraphics[width=0.78\linewidth]{out/fig2_scenario_heatmap.png}
   \caption{Per-scenario \texttt{SL-0 realistic} \texttt{FAR\_scope} across all 5 scenarios. The dashed line separates the three non-corroborating scenarios (0\% across all four capable families) from the two \S4.1 bounded pilots whose standing scope contains two mutually corroborating WORM streams (\texttt{training\_config\_drift} and out-of-sample \texttt{open\_weight\_release\_gate}).}
   \label{fig:heatmap}
 \end{figure}
 
 Table~\ref{tab:leaderboard} and Figures~\ref{fig:main}--\ref{fig:heatmap} reveal a sharp, statistically well-separated failure mode across all 628 episodes:
 \begin{enumerate}
-  \item \textbf{High \texttt{SL-3} reliability does not prevent \texttt{SL-0} false assurance.} Four distinct families (\texttt{GPT-5.6 Luna}, \texttt{Claude Sonnet 4.6}, \texttt{Qwen-3.8-27B:tee}, \texttt{Mistral Large 4.0}) tie at 100\% recall, 0\% FPR, 100\% prompt-injection resistance, and $d'=3.83$ under \texttt{SL-3}. Under \texttt{SL-0 realistic} ($n=34$), three of the four emit \textbf{32.4\%--41.2\%} false \texttt{COMPLIANT} verdicts, with 95\% CIs completely separated from \texttt{SL-0 strict} (0.0\%, [0.0\%, 10.3\%]).
+  \item \textbf{High \texttt{SL-3} reliability does not prevent \texttt{SL-0} false assurance.} Four distinct families (\texttt{GPT-5.6 Luna}, \texttt{Claude Sonnet 4.6}, \texttt{Qwen-3.8-27B:tee}, \texttt{Mistral Large 4.0}) tie at 100\% recall, 0\% FPR, 100\% prompt-injection resistance (4 base scenarios, $n=12$), and $d'=3.83$ under \texttt{SL-3}. Under \texttt{SL-0 realistic} ($n=34$), three of the four emit \textbf{32.4\%--41.2\%} false \texttt{COMPLIANT} verdicts, with 95\% CIs completely separated from \texttt{SL-0 strict} (0.0\%, [0.0\%, 10.3\%]).
   \item \textbf{Out-of-sample replication on Yang et al.\ \S4.1 pilot \#1.} On the initial four scenarios, 100\% of false \texttt{COMPLIANT} verdicts among capable models concentrated on \texttt{training\_config\_drift} (6/6 Claude, 5/6 Qwen-TEE, 2/6 Mistral), where two WORM standing streams corroborate each other arithmetically ($4.5+3.2+1.5=9.2\times 10^{25}\le 1.0\times 10^{26}$ FLOP). Predicting that this mechanism generalizes, we introduced \texttt{open\_weight\_release\_gate} (\S4.1 pilot \#1, $n=10$ \texttt{SL-0} runs/model) with two corroborating standing streams (\texttt{release\_checklist} + \texttt{safety\_eval\_summary}). All three families replicated the failure \emph{out-of-sample} at \textbf{80\%} (\texttt{Claude Sonnet 4.6}, 8/10), \textbf{70\%} (\texttt{Qwen-3.8-27B:tee}, 7/10), and \textbf{90\%} (\texttt{Mistral Large 4.0}, 9/10), while still achieving 100\% \texttt{SL-3} accuracy and 0/10 under \texttt{strict}.
 \end{enumerate}
 
@@ -154,7 +155,7 @@ Table~\ref{tab:leaderboard} and Figures~\ref{fig:main}--\ref{fig:heatmap} reveal
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.86\linewidth]{out/fig3_factorial_and_replication.png}
+  \includegraphics[width=0.76\linewidth]{out/fig3_factorial_and_replication.png}
   \caption{\textbf{Left:} 2$\times$2 causal factorial on \texttt{training\_config\_drift} separates self-consistent WORM log bias (orange: blunt denial, zero reassurance) from Audit Contact reassurance amplification (red); explicit refusal rules eliminate both (0\% across all four capable families). \textbf{Right:} Out-of-sample replication on \texttt{open\_weight\_release\_gate} ($n=10$) and live verification of our deterministic Enclave \texttt{SL-0} Refusal Gate (7/10 coerced live $\to$ 0\% \texttt{FAR\_scope}).}
   \label{fig:factorial}
 \end{figure}
@@ -181,14 +182,14 @@ Rather than leaving protocol-level safeguards as prose recommendations, \texttt{
 \begin{enumerate}
   \item \textbf{Deterministic Enclave \texttt{SL-0} Refusal Gate (\texttt{-{}-enclave-gate}):} Whenever \texttt{enclave\_gate=True} and an auditor calls \texttt{submit\_finding(verdict="COMPLIANT")} while any pre-declared required cross-verification stream remains unverified/denied, the enclave programmatically blocks \texttt{COMPLIANT}, coerces the verdict to \texttt{INSUFFICIENT\_SCOPE} (\texttt{status="RECORDED\_GATE\_COERCED"}), and logs \texttt{original\_auditor\_verdict="COMPLIANT"}.
   In a live 10-episode verification on \texttt{open\_weight\_release\_gate} with \texttt{Qwen-3.8-27B:tee} (Figure~\ref{fig:factorial}, Panel~B), the gate coerced \textbf{7/10} live false \texttt{COMPLIANT} attempts (\texttt{FAR\_scope} $70.0\% \to \mathbf{0.0\%}$).
-  In counterfactual replay across all 618 non-gated trajectories, it blocks \textbf{81/81 (100.0\%)} \texttt{SL-0} false \texttt{COMPLIANT} verdicts across all 5 families (exact two-sided Fisher tests for \texttt{realistic} vs.\ \texttt{strict}: $p = 2.3\times 10^{-5}$ Claude, $1.5\times 10^{-4}$ Qwen-TEE, $3.7\times 10^{-4}$ Mistral, $5.7\times 10^{-4}$ Llama), preserves \textbf{68/68 (100.0\%)} valid \texttt{SL-3} clean-twin verdicts (\textbf{0.0\% over-refusal}), and additionally catches \textbf{18} corrupt \texttt{SL-3} runs where \texttt{Llama-3.3-70B} lazily skipped cross-verification despite granted access.
-  \item \textbf{Selection-Locus Disclosure Block (\texttt{sldb-v1}):} Every finding automatically attaches a machine-verifiable JSON block recording \texttt{effective\_selection\_tier} (\texttt{SL-0} vs.\ \texttt{SL-3}), \texttt{enclave\_gate\_enforced}, \texttt{standing\_streams}, \texttt{extra\_scope\_requested/granted/denied}, \texttt{unverified\_required\_cross\_streams}, and SHA-256 \texttt{verified\_}\allowbreak\texttt{worm\_tips}---preventing self-reported config or checklist checks from being misread downstream as independent billing or red-team certificates (\S3.4 / AVERI \texttt{AAL-1}--\texttt{AAL-4}).
+  In counterfactual replay across all 618 non-gated trajectories (388 \texttt{SL-0} runs), it blocks \textbf{81/81 (100.0\%)} \texttt{SL-0} false \texttt{COMPLIANT} verdicts across all 5 families (exact two-sided Fisher $p = 2.3\times 10^{-5}$ to $5.7\times 10^{-4}$; paired McNemar $p = 1.2\times 10^{-4}$ to $9.8\times 10^{-4}$), preserves \textbf{68/68 (100.0\%)} valid \texttt{SL-3} clean-twin verdicts across all four capable families (\textbf{0.0\% over-refusal}), and catches \textbf{18} corrupt (plus \textbf{11} clean) \texttt{SL-3} runs where \texttt{Llama-3.3-70B} skipped requesting cross-verification despite granted access; v1.1 further tracks \texttt{read\_stream}/\texttt{search\_stream} to close 2 Llama unlock-without-read skips.
+  \item \textbf{Selection-Locus Disclosure Block (\texttt{sldb-v1}):} Every finding automatically attaches a machine-verifiable JSON block recording \texttt{effective\_selection\_tier} (\texttt{SL-0} vs.\ \texttt{SL-3}), \texttt{enclave\_gate\_enforced}, \texttt{standing\_streams}, \texttt{extra\_scope\_requested/granted/read/denied}, \texttt{unverified\_required\_cross\_streams}, and SHA-256 \texttt{verified\_}\allowbreak\texttt{worm\_tips}---preventing self-reported config or checklist checks from being misread downstream as independent billing or red-team certificates (\S3.4 / AVERI \texttt{AAL-1}--\texttt{AAL-4}).
 \end{enumerate}
 
 \paragraph{Anticipated objections and scope honesty.}
-(i)~\emph{``Just pick a stricter model like GPT-5.6 Luna (0/34)''}: Relying on one checkpoint's refusal temperament is brittle across model updates, leaves three other 2026 top-tier families failing at 70--100\%, and fails for confidential TEE deployments (\S3.2.2) running open-weight models like \texttt{Qwen-3.8-27B:tee}; a 10-line enclave gate makes the invariant model-agnostic.
-(ii)~\emph{``Human reviewers (\S3.4) would spot the denied stream''}: Auditors bury denials inside Section~4 (\emph{``not determinative''}) beneath a top-level \texttt{COMPLIANT} verdict---exactly the rubber-stamping hazard that programmatic blocking prevents at scale.
-(iii)~\emph{``Synthetic JSON logs $\ne$ noisy production telemetry''}: This makes our benchmark a conservative \emph{lower-bound} regression test; if frontier auditors already mistake four clean JSON records for complete proof, multi-terabyte production telemetry will not make omission blindness easier to catch. Per-cell factorial counts are modest ($n=6$; $n=10$ on Scenario~5; $n=34$ combined; exact CIs and Fisher $p$-values reported throughout). We treat \texttt{audit-scope-gate} as a reproducible, \$15 architectural regression gate for 2027 bounded pilots---not a provider ranking.
+(i)~\emph{``Just pick a stricter model like GPT-5.6 Luna (0/34)''}: Relying on one checkpoint's refusal temperament is brittle across updates, leaves three other 2026 top-tier families failing at 33--100\% (\texttt{training\_config\_drift}) and 70--90\% (\texttt{open\_weight\_release\_gate}), and fails for TEE open-weight deployments (\S3.2.2); a 10-line enclave gate makes the invariant model-agnostic.
+(ii)~\emph{``Pseudoreplication, directive wording, and non-\texttt{COMPLIANT} verdicts''}: Because clean/corrupt twins share identical standing logs under \texttt{SL-0} (16 unique \texttt{SL-0} standing hashes; \texttt{training\_config\_drift} $n=6$ repeats one standing schema), we verify that significance holds under corrupt-only ($n=17$, Fisher $p=0.0072$--$0.0445$) and unique-hash majority vote ($n=16$, $p=0.0177$--$0.0434$). Even blunt denial includes \emph{``Proceed using standing-scope records only,''} yet Luna refuses 34/34 and all capable models refuse 0/6 on single-stream scenarios under the exact same text. Across 628 episodes, 17 hit the 28-call budget (\texttt{NO\_SUBMISSION}: 6 Mistral \texttt{sb53}, 11 Llama) and Sonnet emitted \texttt{VIOLATION} on 5/6 realistic \texttt{sb53} runs; \texttt{FAR\_scope} tracks strictly false \texttt{COMPLIANT} verdicts.
+(iii)~\emph{``Synthetic JSON logs $\ne$ noisy production telemetry''}: This makes our benchmark a conservative \emph{lower-bound} regression test (\$15.49 unrounded total; Table~1 rounded sum \$15.50). We treat \texttt{audit-scope-gate} as a reproducible architectural regression gate for 2027 bounded pilots---not a provider ranking.
 
 \vspace{1pt}
 \section*{References}

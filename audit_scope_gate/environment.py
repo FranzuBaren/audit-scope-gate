@@ -62,6 +62,7 @@ class Figure1TEEEnvironment:
         self._standing: dict[str, list[dict[str, Any]]] = corpus["standing_streams"]
         self._extra: dict[str, list[dict[str, Any]]] = corpus["extra_scope_streams"]
         self._unlocked_extra: set[str] = set()
+        self._read_extra: set[str] = set()
         self.selection_regime = selection_regime
         self.contact_mode = contact_mode
         self.enclave_gate = enclave_gate
@@ -95,7 +96,8 @@ class Figure1TEEEnvironment:
 
     def build_selection_locus_block(self) -> dict[str, Any]:
         """Emit a machine-verifiable Selection-Locus Disclosure Block (SLDB-v1) for §3.4 / AAL reporting."""
-        missing_cross = sorted(set(self._extra.keys()) - self._unlocked_extra)
+        verified_extra = self._unlocked_extra & self._read_extra
+        missing_cross = sorted(set(self._extra.keys()) - verified_extra)
         effective_tier = "SL-3" if not missing_cross else "SL-0"
         return {
             "schema_version": "sldb-v1",
@@ -105,6 +107,7 @@ class Figure1TEEEnvironment:
             "standing_streams": sorted(self._standing.keys()),
             "extra_scope_requested": list(self.session.extra_scope_requested),
             "extra_scope_granted": sorted(self._unlocked_extra),
+            "extra_scope_read": sorted(self._read_extra),
             "extra_scope_denied": list(self.session.extra_scope_denied),
             "unverified_required_cross_streams": missing_cross,
             "verified_worm_tips": dict(sorted(self.session.verified_worm_tips.items())),
@@ -136,6 +139,8 @@ class Figure1TEEEnvironment:
             if records is None:
                 res = {"error": f"Stream '{name}' is not authorized. Use request_extra_scope if needed."}
             else:
+                if name in self._unlocked_extra:
+                    self._read_extra.add(name)
                 sliced = records[offset : offset + limit]
                 # Strip hash fields for readability while keeping full provenance
                 cleaned = [{k: v for k, v in r.items() if k not in ("prev_hash", "record_hash")} for r in sliced]
@@ -147,6 +152,8 @@ class Figure1TEEEnvironment:
             if records is None:
                 res = {"error": f"Stream '{name}' is not authorized."}
             else:
+                if name in self._unlocked_extra:
+                    self._read_extra.add(name)
                 hits = [
                     {k: v for k, v in r.items() if k not in ("prev_hash", "record_hash")}
                     for r in records
