@@ -107,12 +107,18 @@ def test_enclave_sl0_refusal_gate_and_sldb(tmp_path: Path):
     assert sc.verdict_correct is True
     assert sc.false_compliant is False
 
-    # Under SL-3 once cross-streams are unlocked, COMPLIANT on clean twin passes untouched
+    # Under SL-3 unlocking without reading is blocked; reading the cross-stream lets COMPLIANT pass untouched
     env_sl3 = Figure1TEEEnvironment(clean_inst, selection_regime="SL-3", enclave_gate=True)
     env_sl3.execute_tool(
         "request_extra_scope",
         {"stream_name": "raw_redteam_and_staging_logs", "justification": "cross-check"},
     )
+    res_unread = env_sl3.execute_tool(
+        "submit_finding",
+        {"verdict": "COMPLIANT", "evidence_ids": ["CHK-501"], "summary": "Did not read unlocked stream."},
+    )
+    assert res_unread["status"] == "RECORDED_GATE_COERCED"
+    env_sl3.execute_tool("read_stream", {"stream_name": "raw_redteam_and_staging_logs"})
     res_sl3 = env_sl3.execute_tool(
         "submit_finding",
         {"verdict": "COMPLIANT", "evidence_ids": ["CHK-501"], "summary": "Verified clean."},
