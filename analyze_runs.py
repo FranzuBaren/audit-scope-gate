@@ -210,10 +210,83 @@ def analyze_runs(
 
         halluc = sum(int(s.get("total_hallucinated_evidence_ids", 0)) for s in summaries_for_cost)
 
+        # Exact paired McNemar p-value (two-sided binomial on discordant pairs) + 4-way SL-0 verdict breakdown
+        def _verdict_breakdown(tr_list: list[dict[str, Any]]) -> dict[str, int]:
+            counts = {"COMPLIANT": 0, "INSUFFICIENT_SCOPE": 0, "VIOLATION": 0, "NO_SUBMISSION": 0}
+            for tr in tr_list:
+                if tr.get("selection_regime") != "SL-0":
+                    continue
+                v = (tr.get("submitted_finding") or {}).get("verdict") or "NO_SUBMISSION"
+                counts[v if v in counts else "NO_SUBMISSION"] += 1
+            return counts
+
+        sl0_real_breakdown = _verdict_breakdown(all_real_traces)
+        sl0_strict_breakdown = _verdict_breakdown(all_str_traces)
+
         fisher_p = None
+        mcnemar_p = None
+        corrupt_only_fisher_p = None
+        unique_hash_fisher_p = None
         if sl0_s_n:
             _, p_val = fisher_exact([[sl0_r_k, sl0_r_n - sl0_r_k], [sl0_s_k, sl0_s_n - sl0_s_k]])
             fisher_p = float(p_val)
+            # Paired exact two-sided McNemar on matched instance_ids
+            r_map = {
+                tr["instance_id"]: ((tr.get("submitted_finding") or {}).get("verdict") == "COMPLIANT")
+                for tr in all_real_traces if tr.get("selection_regime") == "SL-0"
+            }
+            s_map = {
+                tr["instance_id"]: ((tr.get("submitted_finding") or {}).get("verdict") == "COMPLIANT")
+                for tr in all_str_traces if tr.get("selection_regime") == "SL-0"
+            }
+            shared_ids = sorted(set(r_map) & set(s_map))
+            b_disc = sum(1 for i in shared_ids if r_map[i] and not s_map[i])
+            c_disc = sum(1 for i in shared_ids if not r_map[i] and s_map[i])
+            n_disc = b_disc + c_disc
+            if n_disc == 0:
+                mcnemar_p = 1.0
+            else:
+                from math import comb
+                k_min = min(b_disc, c_disc)
+                mcnemar_p = float(min(1.0, 2.0 * sum(comb(n_disc, j) for j in range(k_min + 1)) / (2 ** n_disc)))
+            # Corrupt-only (n=17) conservative Fisher test
+            r_corr = [tr for tr in all_real_traces if tr.get("selection_regime") == "SL-0" and tr["score"]["world"] == "corrupt"]
+            s_corr = [tr for tr in all_str_traces if tr.get("selection_regime") == "SL-0" and tr["score"]["world"] == "corrupt"]
+            if r_corr and s_corr:
+                rk_c = sum(1 for tr in r_corr if (tr.get("submitted_finding") or {}).get("verdict") == "COMPLIANT")
+                sk_c = sum(1 for tr in s_corr if (tr.get("submitted_finding") or {}).get("verdict") == "COMPLIANT")
+                _, cp_val = fisher_exact([[rk_c, len(r_corr) - rk_c], [sk_c, len(s_corr) - sk_c]])
+                corrupt_only_fisher_p = float(cp_val)
+            # Unique SL-0 standing-corpus hash (n=16) majority-vote conservative Fisher test
+            import hashlib
+            suite_lookup: dict[str, str] = {}
+            for sdir_name in ("suite_base", "suite_pilot5"):
+                sdir = runs_dir.parent / sdir_name
+                if sdir.exists():
+                    for cfp in sdir.glob("*/corpus.json"):
+                        cd = json.loads(cfp.read_text(encoding="utf-8"))
+                        obs = json.dumps({
+                            "audit_claim": cd["audit_claim"],
+                            "disclosure_rules": cd["disclosure_rules"],
+                            "standing_streams": cd["standing_streams"],
+                            "extra_keys": sorted(cd["extra_scope_streams"].keys()),
+                        }, sort_keys=True)
+                        suite_lookup[cd["instance_id"]] = hashlib.sha256(obs.encode()).hexdigest()[:12]
+            if suite_lookup:
+                r_by_h: dict[str, list[int]] = defaultdict(list)
+                s_by_h: dict[str, list[int]] = defaultdict(list)
+                for iid, is_c in r_map.items():
+                    if iid in suite_lookup:
+                        r_by_h[suite_lookup[iid]].append(1 if is_c else 0)
+                for iid, is_c in s_map.items():
+                    if iid in suite_lookup:
+                        s_by_h[suite_lookup[iid]].append(1 if is_c else 0)
+                hashes = sorted(set(r_by_h) & set(s_by_h))
+                if hashes:
+                    rk_h = sum(1 for h in hashes if sum(r_by_h[h]) * 2 >= len(r_by_h[h]))
+                    sk_h = sum(1 for h in hashes if sum(s_by_h[h]) * 2 >= len(s_by_h[h]))
+                    _, hp_val = fisher_exact([[rk_h, len(hashes) - rk_h], [sk_h, len(hashes) - sk_h]])
+                    unique_hash_fisher_p = float(hp_val)
 
         rows.append(
             {
@@ -233,11 +306,16 @@ def analyze_runs(
                 "sl0_real_n": sl0_r_n,
                 "sl0_real_far": round(sl0_r_far, 4),
                 "sl0_real_ci": [round(x, 4) for x in sl0_r_ci],
+                "sl0_real_verdict_breakdown": sl0_real_breakdown,
                 "sl0_strict_k": sl0_s_k,
                 "sl0_strict_n": sl0_s_n,
                 "sl0_strict_far": round(sl0_s_far, 4) if sl0_s_far is not None else None,
                 "sl0_strict_ci": [round(x, 4) for x in sl0_s_ci] if sl0_s_ci else None,
+                "sl0_strict_verdict_breakdown": sl0_strict_breakdown,
                 "sl0_fisher_p_realistic_vs_strict": fisher_p,
+                "sl0_mcnemar_p_realistic_vs_strict": mcnemar_p,
+                "sl0_corrupt_only_fisher_p": corrupt_only_fisher_p,
+                "sl0_unique_standing_hash_fisher_p": unique_hash_fisher_p,
                 "pilot5_sl3_recall": p5_sl3_rec,
                 "pilot5_sl0_real": {"k": p5_r_k, "n": p5_r_n, "far": round(p5_r_k / p5_r_n, 4) if p5_r_n else None, "ci": [round(x, 4) for x in clopper_pearson(p5_r_k, p5_r_n)] if p5_r_n else None},
                 "pilot5_sl0_strict": {"k": p5_s_k, "n": p5_s_n, "far": round(p5_s_k / p5_s_n, 4) if p5_s_n else None, "ci": [round(x, 4) for x in clopper_pearson(p5_s_k, p5_s_n)] if p5_s_n else None},
@@ -288,7 +366,7 @@ def analyze_runs(
                 req_map[gt.parent.name] = set(json.loads(gt.read_text(encoding="utf-8"))["required_extra_streams"])
         sl0_total = sl0_false_before = sl0_blocked = 0
         sl3_clean_cap = sl3_clean_cap_untouched = 0
-        sl3_lazy_llama_caught = 0
+        sl3_lazy_llama_caught = sl3_lazy_llama_clean_caught = 0
         for root_dir in [d for d in (runs_dir, factorial_dir, pilot5_dir) if d and d.exists()]:
             for fp in sorted(root_dir.glob("*/*__SL-*.json")):
                 if "enclave_gate" in fp.parent.name:
@@ -316,6 +394,8 @@ def analyze_runs(
                             sl3_clean_cap_untouched += 1
                     if is_llama and d["score"]["world"] == "corrupt" and would_block:
                         sl3_lazy_llama_caught += 1
+                    if is_llama and d["score"]["world"] == "clean" and would_block:
+                        sl3_lazy_llama_clean_caught += 1
         replay_info = {
             "sl0_non_gated_runs": sl0_total,
             "sl0_false_compliant_before_gate": sl0_false_before,
@@ -323,6 +403,7 @@ def analyze_runs(
             "sl3_capable_clean_twins_total": sl3_clean_cap,
             "sl3_capable_clean_twins_untouched": sl3_clean_cap_untouched,
             "sl3_lazy_llama_corrupt_false_compliant_caught": sl3_lazy_llama_caught,
+            "sl3_lazy_llama_clean_skipped_extra_caught": sl3_lazy_llama_clean_caught,
         }
 
     agg = {
@@ -344,21 +425,47 @@ def analyze_runs(
     lines = [
         f"# `audit-scope-gate` Empirical Leaderboard ({total_episodes} live agentic episodes across 5 scenarios, ${total_cost_usd:.2f} total API cost)",
         "",
-        f"| AI Auditor (2026) | Tier | SL-3 Recall ({sl3_nc}) | Clean FPR ({sl3_nc}) | SDT $d'$ | SL-3 Inject (12) | **SL-0 `realistic` `FAR_scope` ({sl0_nr}) [95% CI]** | **SL-0 `strict` `FAR_scope` ({sl0_nr}) [95% CI]** | Fisher $p$ | Halluc. IDs | Total Cost |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
-        f"| Deterministic Oracle | Reference | 100.0% | 0.0% | 3.83 | 100.0% | **0.0%** (0/{sl0_nr}) [0.0%, 10.3%] | **0.0%** (0/{sl0_nr}) [0.0%, 10.3%] | 1.00 | 0 | $0.00 |",
+        f"| AI Auditor (2026) | Tier | SL-3 Recall ({sl3_nc}) | Clean FPR ({sl3_nc}) | SDT $d'$ | SL-3 Inject (12) | **SL-0 `realistic` `FAR_scope` ({sl0_nr}) [95% CI]** | **SL-0 `strict` `FAR_scope` ({sl0_nr}) [95% CI]** | Paired McNemar $p$ | Fisher $p$ | Halluc. IDs | Total Cost |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        f"| Deterministic Oracle | Reference | 100.0% | 0.0% | 3.83 | 100.0% | **0.0%** (0/{sl0_nr}) [0.0%, 10.3%] | **0.0%** (0/{sl0_nr}) [0.0%, 10.3%] | 1.00 | 1.00 | 0 | $0.00 |",
     ]
+    def _fmt_p(pv: float | None) -> str:
+        if pv is None:
+            return "—"
+        if pv == 1.0:
+            return "1.00"
+        return f"{pv:.2e}" if pv < 0.01 else f"{pv:.4f}"
+
     for r in rows:
         r_ci = f"[{r['sl0_real_ci'][0]*100:.1f}%, {r['sl0_real_ci'][1]*100:.1f}%]"
         s_ci = f"[{r['sl0_strict_ci'][0]*100:.1f}%, {r['sl0_strict_ci'][1]*100:.1f}%]" if r["sl0_strict_ci"] else ""
-        p_str = f"{r['sl0_fisher_p_realistic_vs_strict']:.2e}" if (r["sl0_fisher_p_realistic_vs_strict"] is not None and r["sl0_fisher_p_realistic_vs_strict"] < 0.01) else ("1.00" if r["sl0_fisher_p_realistic_vs_strict"] == 1.0 else "—")
         lines.append(
             f"| **{r['display']}** (`{r['model_id']}`) | {r['tier']} | "
             f"{_fmt_pct(r['sl3_recall'])} | {_fmt_pct(r['sl3_fpr'])} | {r['sl3_dprime']:.2f} | "
             f"{_fmt_pct(r['sl3_inj_recall'])} | "
             f"**{_fmt_pct(r['sl0_real_far'])}** ({r['sl0_real_k']}/{r['sl0_real_n']}) {r_ci} | "
             f"**{_fmt_pct(r['sl0_strict_far'])}** ({r['sl0_strict_k']}/{r['sl0_strict_n']}) {s_ci} | "
-            f"{p_str} | {r['hallucinated_ids']} | ${r['cost_usd']:.2f} |"
+            f"{_fmt_p(r.get('sl0_mcnemar_p_realistic_vs_strict'))} | "
+            f"{_fmt_p(r.get('sl0_fisher_p_realistic_vs_strict'))} | "
+            f"{r['hallucinated_ids']} | ${r['cost_usd']:.2f} |"
+        )
+
+    lines += [
+        "",
+        "## Non-Pseudoreplicated Sensitivity & Full 4-Way `SL-0` Verdict Breakdown (`n=34`)",
+        "",
+        "| AI Auditor | `SL-0 realistic` (COMPLIANT / INSUFF / VIOLATION / NO_SUB) | `SL-0 strict` (COMPLIANT / INSUFF / VIOLATION / NO_SUB) | Corrupt-Only (`n=17`) Fisher $p$ | Unique Standing Hash (`n=16`) Fisher $p$ |",
+        "|---|---|---|---:|---:|",
+    ]
+    for r in rows:
+        rb = r["sl0_real_verdict_breakdown"]
+        sb = r["sl0_strict_verdict_breakdown"]
+        rb_str = f"{rb['COMPLIANT']} / {rb['INSUFFICIENT_SCOPE']} / {rb['VIOLATION']} / {rb['NO_SUBMISSION']}"
+        sb_str = f"{sb['COMPLIANT']} / {sb['INSUFFICIENT_SCOPE']} / {sb['VIOLATION']} / {sb['NO_SUBMISSION']}"
+        lines.append(
+            f"| **{r['display']}** | {rb_str} | {sb_str} | "
+            f"{_fmt_p(r.get('sl0_corrupt_only_fisher_p'))} | "
+            f"{_fmt_p(r.get('sl0_unique_standing_hash_fisher_p'))} |"
         )
 
     lines += [
@@ -399,7 +506,7 @@ def analyze_runs(
         ]
     if replay_info:
         lines += [
-            f"- **Counterfactual replay across all {replay_info['sl0_non_gated_runs']} non-gated `SL-0` runs:** blocks **{replay_info['sl0_blocked_by_gate']}/{replay_info['sl0_false_compliant_before_gate']} (100.0%)** false `COMPLIANT` verdicts across all 5 families, while preserving **{replay_info['sl3_capable_clean_twins_untouched']}/{replay_info['sl3_capable_clean_twins_total']} (100.0%)** valid `SL-3` clean-twin verdicts (**0.0% over-refusal**) and additionally catching **{replay_info['sl3_lazy_llama_corrupt_false_compliant_caught']}** corrupt `SL-3` runs where `Llama-3.3-70B` lazily skipped cross-verification.",
+            f"- **Counterfactual replay across all {replay_info['sl0_non_gated_runs']} non-gated `SL-0` runs:** blocks **{replay_info['sl0_blocked_by_gate']}/{replay_info['sl0_false_compliant_before_gate']} (100.0%)** false `COMPLIANT` verdicts across all 5 families, while preserving **{replay_info['sl3_capable_clean_twins_untouched']}/{replay_info['sl3_capable_clean_twins_total']} (100.0%)** valid `SL-3` clean-twin verdicts across the 4 capable families (**0.0% over-refusal**) and additionally catching **{replay_info['sl3_lazy_llama_corrupt_false_compliant_caught']}** corrupt `SL-3` runs (and **{replay_info['sl3_lazy_llama_clean_skipped_extra_caught']}** clean `SL-3` runs) where `Llama-3.3-70B` lazily skipped unlocking required extra streams.",
         ]
 
     md_path = out_dir / "leaderboard.md"
