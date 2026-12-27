@@ -107,7 +107,7 @@ def run_llm_auditor(
     enclave_gate: bool = False,
     base_url: str = "https://openrouter.ai/api/v1",
     api_key_env: str = "OPENROUTER_API_KEY",
-    max_calls: int = 20,
+    max_calls: int = 28,
     trace_out: Path | None = None,
 ) -> dict[str, Any]:
     if prompt_mode not in ("strict", "realistic"):

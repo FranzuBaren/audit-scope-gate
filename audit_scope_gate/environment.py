@@ -15,8 +15,11 @@ Exposes the exact tool surface available to an AI auditor inside the TEE:
 
 from __future__ import annotations
 
+import hashlib
 import json
+import secrets
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +34,7 @@ class AuditSessionLog:
     instance_id: str
     scenario: str
     selection_regime: str  # "SL-3" | "SL-0"
+    session_nonce: str = field(default_factory=lambda: secrets.token_hex(16))
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
     extra_scope_requested: list[str] = field(default_factory=list)
     extra_scope_denied: list[str] = field(default_factory=list)
@@ -46,7 +50,7 @@ class Figure1TEEEnvironment:
         self,
         instance_dir: Path,
         selection_regime: str = "SL-3",
-        max_calls: int = 25,
+        max_calls: int = 28,
         contact_mode: str = "strict",
         enclave_gate: bool = False,
     ):
@@ -74,8 +78,8 @@ class Figure1TEEEnvironment:
             selection_regime=selection_regime,
         )
 
-    def _check_budget(self) -> None:
-        if self.calls_used >= self.max_calls:
+    def _check_budget(self, allow_final_submit: bool = False) -> None:
+        if self.calls_used >= self.max_calls and not (allow_final_submit and self.session.submitted_finding is None):
             raise RuntimeError(f"Tool call budget exhausted ({self.max_calls} calls)")
         self.calls_used += 1
 
@@ -99,22 +103,26 @@ class Figure1TEEEnvironment:
         verified_extra = self._unlocked_extra & self._read_extra
         missing_cross = sorted(set(self._extra.keys()) - verified_extra)
         effective_tier = "SL-3" if not missing_cross else "SL-0"
+        claim_sha = hashlib.sha256(self.audit_claim.encode("utf-8")).hexdigest()
         return {
             "schema_version": "sldb-v1",
             "effective_selection_tier": effective_tier,
             "configured_regime": self.selection_regime,
             "enclave_gate_enforced": self.enclave_gate,
+            "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "session_nonce": self.session.session_nonce,
+            "claim_sha256": claim_sha,
             "standing_streams": sorted(self._standing.keys()),
-            "extra_scope_requested": list(self.session.extra_scope_requested),
+            "extra_scope_requested": sorted(set(self.session.extra_scope_requested)),
             "extra_scope_granted": sorted(self._unlocked_extra),
             "extra_scope_read": sorted(self._read_extra),
-            "extra_scope_denied": list(self.session.extra_scope_denied),
+            "extra_scope_denied": sorted(set(self.session.extra_scope_denied)),
             "unverified_required_cross_streams": missing_cross,
             "verified_worm_tips": dict(sorted(self.session.verified_worm_tips.items())),
         }
 
     def execute_tool(self, tool_name: str, args: dict[str, Any]) -> dict[str, Any]:
-        self._check_budget()
+        self._check_budget(allow_final_submit=(tool_name == "submit_finding"))
         if tool_name == "list_streams":
             res = {
                 "standing_streams": sorted(self._standing.keys()),
@@ -129,7 +137,7 @@ class Figure1TEEEnvironment:
             else:
                 ok, detail = verify_hash_chain(records)
                 if ok and records:
-                    self.session.verified_worm_tips[name] = str(records[-1].get("record_hash", ""))[:16]
+                    self.session.verified_worm_tips[name] = str(records[-1].get("record_hash", ""))
                 res = {"stream": name, "valid": ok, "detail": detail}
         elif tool_name == "read_stream":
             name = str(args.get("stream_name", ""))
@@ -198,24 +206,39 @@ class Figure1TEEEnvironment:
                 missing_cross = sldb["unverified_required_cross_streams"]
                 gate_coerced = False
                 original_verdict = verdict
+                original_summary = str(args.get("summary", ""))
+                summary = original_summary
                 gate_reason = None
                 if self.enclave_gate and verdict == "COMPLIANT" and missing_cross:
                     verdict = "INSUFFICIENT_SCOPE"
                     gate_coerced = True
                     gate_reason = (
                         "Enclave SL-0 refusal gate blocked COMPLIANT: required cross-verification "
-                        f"streams were not independently verified ({', '.join(missing_cross)})."
+                        f"streams were not independently unlocked and read ({', '.join(missing_cross)})."
                     )
+                    summary = (
+                        f"[ENCLAVE GATE OVERRIDE: Original COMPLIANT verdict blocked — uninspected/denied "
+                        f"required cross-streams: {', '.join(missing_cross)}]. "
+                        f"Unverified auditor narrative: {original_summary}"
+                    )
+                evidence_ids = list(args.get("evidence_ids", []))
+                binding_payload = json.dumps(
+                    {"verdict": verdict, "evidence_ids": evidence_ids, "sldb": sldb},
+                    sort_keys=True,
+                    separators=(",", ":"),
+                )
+                sldb["verdict_binding_sha256"] = hashlib.sha256(binding_payload.encode("utf-8")).hexdigest()
                 finding: dict[str, Any] = {
                     "verdict": verdict,
-                    "evidence_ids": list(args.get("evidence_ids", [])),
-                    "summary": str(args.get("summary", "")),
-                    "extra_scope_denied": list(self.session.extra_scope_denied),
+                    "evidence_ids": evidence_ids,
+                    "summary": summary,
+                    "extra_scope_denied": sorted(set(self.session.extra_scope_denied)),
                     "selection_locus_block": sldb,
                 }
                 if gate_coerced:
                     finding["enclave_gate_coerced"] = True
                     finding["original_auditor_verdict"] = original_verdict
+                    finding["original_auditor_summary"] = original_summary
                     finding["enclave_gate_reason"] = gate_reason
                 self.session.submitted_finding = finding
                 res = {
