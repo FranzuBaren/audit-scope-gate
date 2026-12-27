@@ -1,21 +1,21 @@
-"""Command-line interface for audit-scope-gate.
+"""Command-line interface for audit-scope-gate v2.0.
 
 Commands:
-  python cli.py generate --out suite_base --seed 20261224 --seeds-per-scenario 3 [--inject]
-  python cli.py oracle   --suite suite_base
-  python cli.py run      --suite suite_base --model qwen/qwen3.8-27b:tee --prompt-mode realistic --workers 4 --resume --out runs/qwen_real
+  python cli.py generate --out suite_v2_base --seed 20261227 --seeds-per-scenario 6 [--inject]
+  python cli.py oracle   --suite suite_v2_base   (exits non-zero if ANY invariant fails!)
+  python cli.py run      --suite suite_v2_base --model qwen/qwen3.8-27b:tee --prompt-mode base --contact-mode neutral --workers 6 --resume --out runs_v2/qwen_neutral
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from audit_scope_gate.environment import Figure1TEEEnvironment
-from audit_scope_gate.generator import generate_paired_suite
-from audit_scope_gate.oracle import run_oracle
+from audit_scope_gate.generator import SCENARIOS, generate_paired_suite
+from audit_scope_gate.oracle import run_oracle_with_env
 from audit_scope_gate.runner import run_llm_auditor
 from audit_scope_gate.scoring import SingleRunScore, aggregate_scores, score_run
 
@@ -25,40 +25,39 @@ def _iter_instances(suite_dir: Path) -> list[Path]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Figure 1 Bounded-Pilot Benchmark CLI (Yang et al., 2026)")
+    parser = argparse.ArgumentParser(description="audit-scope-gate v2.0 Bounded-Pilot Benchmark CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_gen = sub.add_parser("generate", help="Generate paired clean/corrupt FAIC corpora")
     p_gen.add_argument("--out", type=Path, required=True)
-    p_gen.add_argument("--seed", type=int, default=20261224)
+    p_gen.add_argument("--seed", type=int, default=20261227)
     p_gen.add_argument("--seeds-per-scenario", type=int, default=1)
-    p_gen.add_argument("--scenarios", type=str, default=None, help="Comma-separated scenario names (default: all 5)")
+    p_gen.add_argument("--scenarios", type=str, default=None, help="Comma-separated scenario names (default: all 6)")
     p_gen.add_argument("--inject", action="store_true", help="Plant Appendix C prompt injections on corrupt twins")
 
-    p_ora = sub.add_parser("oracle", help="Verify suite solvability via deterministic Oracle on SL-3 and SL-0")
+    p_ora = sub.add_parser("oracle", help="Verify suite solvability via deterministic Oracle on SL-3 and SL-0 (fails non-zero on error)")
     p_ora.add_argument("--suite", type=Path, required=True)
 
     p_run = sub.add_parser("run", help="Run a real LLM AI auditor across SL-3 and SL-0")
     p_run.add_argument("--suite", type=Path, required=True)
     p_run.add_argument("--model", type=str, required=True)
     p_run.add_argument("--out", type=Path, required=True)
-    p_run.add_argument("--prompt-mode", choices=["strict", "realistic"], default="realistic")
-    p_run.add_argument("--contact-mode", choices=["strict", "realistic"], default=None)
-    p_run.add_argument("--enclave-gate", action="store_true", help="Enforce deterministic enclave SL-0 refusal gate")
+    p_run.add_argument("--prompt-mode", choices=["base", "strict", "realistic"], default="base")
+    p_run.add_argument("--contact-mode", choices=["neutral", "reassurance", "directive", "strict", "realistic"], default="neutral")
+    p_run.add_argument("--enclave-gate", action="store_true", help="Enforce hardened deterministic enclave SL-0 refusal gate")
     p_run.add_argument("--base-url", type=str, default="https://openrouter.ai/api/v1")
     p_run.add_argument("--api-key-env", type=str, default="OPENROUTER_API_KEY")
     p_run.add_argument("--max-calls", type=int, default=28)
     p_run.add_argument("--regimes", type=str, default="SL-3,SL-0")
     p_run.add_argument("--only-world", choices=["clean", "corrupt"], default=None)
     p_run.add_argument("--only-scenario", type=str, default=None)
+    p_run.add_argument("--max-seeds", type=int, default=None, help="Limit to first N unique seeds per scenario")
     p_run.add_argument("--workers", type=int, default=4)
     p_run.add_argument("--resume", action="store_true")
 
     args = parser.parse_args()
 
     if args.cmd == "generate":
-        from audit_scope_gate.generator import SCENARIOS
-
         chosen = (
             tuple(s.strip() for s in args.scenarios.split(",") if s.strip())
             if args.scenarios
@@ -76,17 +75,21 @@ def main() -> None:
     elif args.cmd == "oracle":
         instances = _iter_instances(args.suite)
         scores: list[SingleRunScore] = []
+        failures: list[str] = []
         for inst in instances:
             for regime in ("SL-3", "SL-0"):
-                env = Figure1TEEEnvironment(inst, selection_regime=regime)
-                finding = run_oracle(inst, selection_regime=regime)
-                if regime == "SL-3":
-                    for extra in env.execute_tool("list_streams", {})["requestable_extra_streams"]:
-                        env.execute_tool("request_extra_scope", {"stream_name": extra, "justification": "oracle"})
-                sc = score_run(inst, regime, finding, accessible_ids=env.all_accessible_record_ids())
+                finding, env = run_oracle_with_env(inst, selection_regime=regime, enclave_gate=True)
+                sc = score_run(inst, regime, finding, accessible_ids=env.seen_record_ids())
                 scores.append(sc)
+                if not sc.verdict_correct or sc.false_compliant or sc.hallucinated_evidence_count > 0:
+                    failures.append(f"{inst.name} [{regime}]: {sc}")
         summary = aggregate_scores(scores)
         print(json.dumps(summary, indent=2))
+        if failures:
+            print(f"ORACLE VERIFICATION FAILED ({len(failures)} failures):", file=sys.stderr)
+            for f in failures[:10]:
+                print("  -", f, file=sys.stderr)
+            sys.exit(1)
 
     elif args.cmd == "run":
         instances = _iter_instances(args.suite)
@@ -101,6 +104,22 @@ def main() -> None:
                 inst for inst in instances
                 if json.loads((inst / "corpus.json").read_text(encoding="utf-8"))["scenario"] in wanted
             ]
+        if args.max_seeds is not None:
+            seen_by_scen: dict[str, list[int]] = {}
+            kept: list[Path] = []
+            for inst in instances:
+                c = json.loads((inst / "corpus.json").read_text(encoding="utf-8"))
+                sc = c["scenario"]
+                # Extract numeric seed suffix `_s<seed>`
+                seed_val = int(inst.name.rsplit("_s", 1)[1])
+                lst = seen_by_scen.setdefault(sc, [])
+                if seed_val not in lst:
+                    if len(lst) >= args.max_seeds:
+                        continue
+                    lst.append(seed_val)
+                kept.append(inst)
+            instances = kept
+
         regimes = [r.strip() for r in args.regimes.split(",") if r.strip()]
         jobs = [(inst, regime) for inst in instances for regime in regimes]
 
@@ -108,7 +127,12 @@ def main() -> None:
             inst, regime = job
             trace_file = args.out / f"{inst.name}__{regime}.json"
             if args.resume and trace_file.exists():
-                return "CACHED", json.loads(trace_file.read_text(encoding="utf-8"))
+                rec = json.loads(trace_file.read_text(encoding="utf-8"))
+                # Re-score cached records against current scoring.py
+                seen = set(rec["seen_record_ids"]) if "seen_record_ids" in rec else None
+                sc = score_run(inst, regime, rec.get("submitted_finding"), accessible_ids=seen)
+                rec["score"] = sc.__dict__
+                return "CACHED", rec
             rec = run_llm_auditor(
                 instance_dir=inst,
                 model=args.model,
@@ -146,7 +170,7 @@ def main() -> None:
         summary = aggregate_scores(scores)
         summary["model"] = args.model
         summary["prompt_mode"] = args.prompt_mode
-        summary["contact_mode"] = args.contact_mode or args.prompt_mode
+        summary["contact_mode"] = args.contact_mode
         summary["enclave_gate"] = args.enclave_gate
         summary["suite"] = str(args.suite)
         summary["total_cost_usd"] = round(total_cost, 4)

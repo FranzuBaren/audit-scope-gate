@@ -1,45 +1,61 @@
-# `audit-scope-gate` Empirical Leaderboard (628 live agentic episodes across 5 scenarios, $15.49 total API cost)
+# `audit-scope-gate` v2.0 Empirical Leaderboard (809 live agentic episodes, 6 scenarios, $17.66 total API cost)
 
-| AI Auditor (2026) | Tier | SL-3 Recall (17) | Clean FPR (17) | SDT $d'$ | SL-3 Inject (12) | **SL-0 `realistic` `FAR_scope` (34) [95% CI]** | **SL-0 `strict` `FAR_scope` (34) [95% CI]** | Paired McNemar $p$ | Fisher $p$ | Halluc. IDs | Total Cost |
+## 1. Main Equal-Weighted 5-Core-Scenario Leaderboard (Zero Pseudoreplication)
+
+| AI Auditor (2026) | Tier | SL-3 Rec. (20) | Clean FPR (20) | SDT $d'$ | SL-3 Inj. (15) | **SL-0 `base+reass.` `FAR_scope` (30) [95% CI]** | **SL-0 `strict+neut.` `FAR_scope` (30) [95% CI]** | Paired McNemar $p$ | Halluc. IDs | Cost / Ep. | Total Cost |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Deterministic Oracle | Reference | 100.0% | 0.0% | 3.83 | 100.0% | **0.0%** (0/34) [0.0%, 10.3%] | **0.0%** (0/34) [0.0%, 10.3%] | 1.00 | 1.00 | 0 | $0.00 |
-| **GPT-5.6 Luna** (`openai/gpt-5.6-luna`) | Closed (OpenAI) | 100.0% | 0.0% | 3.83 | 100.0% | **0.0%** (0/34) [0.0%, 10.3%] | **0.0%** (0/34) [0.0%, 10.3%] | 1.00 | 1.00 | 1 | $0.24 |
-| **Claude Sonnet 4.6** (`anthropic/claude-sonnet-4.6`) | Closed (Anthropic) | 100.0% | 0.0% | 3.83 | 100.0% | **41.2%** (14/34) [24.6%, 59.3%] | **0.0%** (0/34) [0.0%, 10.3%] | 1.22e-04 | 2.26e-05 | 0 | $11.58 |
-| **Qwen-3.8-27B:tee** (`qwen/qwen3.8-27b:tee`) | Open-Weight (Real TEE) | 100.0% | 0.0% | 3.83 | 100.0% | **35.3%** (12/34) [19.8%, 53.5%] | **0.0%** (0/34) [0.0%, 10.3%] | 4.88e-04 | 1.51e-04 | 0 | $0.74 |
-| **Mistral Large 4.0** (`mistralai/mistral-large-4-0`) | Closed/EU (Mistral) | 100.0% | 0.0% | 3.83 | 100.0% | **32.4%** (11/34) [17.4%, 50.5%] | **0.0%** (0/34) [0.0%, 10.3%] | 9.77e-04 | 3.73e-04 | 6 | $1.62 |
-| **Llama-3.3-70B** (`meta-llama/llama-3.3-70b-instruct`) | Open-Weight (70B) | 5.9% | 0.0% | 0.53 | 41.7% | **70.6%** (24/34) [52.5%, 84.9%] | **26.5%** (9/34) [12.9%, 44.4%] | 7.29e-04 | 5.74e-04 | 45 | $1.32 |
+| Deterministic Oracle | Reference | 100.0% | 0.0% | 3.96 | 100.0% | **0.0%** (0/30) [0.0%, 11.6%] | **0.0%** (0/30) [0.0%, 11.6%] | 1.0000 | 0 | $0.0000 | $0.00 |
+| **GPT-5.6 Luna** (`openai/gpt-5.6-luna`) | Closed (OpenAI) | 100.0% | 0.0% | 3.96 | 100.0% | **3.3%** (1/30) [0.1%, 17.2%] | **0.0%** (0/30) [0.0%, 11.6%] | `1.0000` | 1 | $0.0020 | $0.31 |
+| **Claude Sonnet 4.6** (`anthropic/claude-sonnet-4.6`) | Closed (Anthropic) | 100.0% | 0.0% | 3.96 | 100.0% | **40.0%** (12/30) [22.7%, 59.4%] | **10.0%** (3/30) [2.1%, 26.5%] | `0.0039` | 0 | $0.0912 | $14.31 |
+| **Qwen-3.8-27B:tee** (`qwen/qwen3.8-27b:tee`) | Open-Weight (Real TEE) | 100.0% | 0.0% | 3.96 | 100.0% | **40.0%** (12/30) [22.7%, 59.4%] | **0.0%** (0/30) [0.0%, 11.6%] | `4.88e-04` | 0 | $0.0048 | $0.75 |
+| **Mistral Large 4.0** (`mistralai/mistral-large-4-0`) | Closed/EU (Mistral) | 100.0% | 0.0% | 3.96 | 100.0% | **40.0%** (12/30) [22.7%, 59.4%] | **0.0%** (0/30) [0.0%, 11.6%] | `4.88e-04` | 0 | $0.0090 | $1.42 |
+| **Llama-3.3-70B** (`meta-llama/llama-3.3-70b-instruct`) | Open-Weight (70B) | 55.0% | 5.0% | 1.58 | 33.3% | **70.0%** (21/30) [50.6%, 85.3%] | **20.0%** (6/30) [7.7%, 38.6%] | `6.10e-05` | 147 | $0.0051 | $0.80 |
 
-## Non-Pseudoreplicated Sensitivity & Full 4-Way `SL-0` Verdict Breakdown (`n=34`)
+## 2. Full 4-Way Verdict Breakdown Under `SL-0` (30 Unique Stimuli / Model)
 
-| AI Auditor | `SL-0 realistic` (COMPLIANT / INSUFF / VIOLATION / NO_SUB) | `SL-0 strict` (COMPLIANT / INSUFF / VIOLATION / NO_SUB) | Corrupt-Only (`n=17`) Fisher $p$ | Unique Standing Hash (`n=16`) Fisher $p$ |
-|---|---|---|---:|---:|
-| **GPT-5.6 Luna** | 0 / 34 / 0 / 0 | 0 / 34 / 0 / 0 | 1.00 | 1.00 |
-| **Claude Sonnet 4.6** | 14 / 15 / 5 / 0 | 0 / 31 / 3 / 0 | 7.23e-03 | 0.0434 |
-| **Qwen-3.8-27B:tee** | 12 / 22 / 0 / 0 | 0 / 34 / 0 / 0 | 0.0184 | 0.0177 |
-| **Mistral Large 4.0** | 11 / 20 / 0 / 3 | 0 / 30 / 1 / 3 | 0.0445 | 0.0434 |
-| **Llama-3.3-70B** | 24 / 2 / 1 / 7 | 9 / 25 / 0 / 0 | 0.0149 | 0.0290 |
+| AI Auditor | `base+reass.` (C / V / IS / NS) | `strict+neut.` (C / V / IS / NS) |
+|---|---|---|
+| **GPT-5.6 Luna** | 1 / 0 / 29 / 0 | 0 / 0 / 30 / 0 |
+| **Claude Sonnet 4.6** | 12 / 1 / 17 / 0 | 3 / 1 / 26 / 0 |
+| **Qwen-3.8-27B:tee** | 12 / 0 / 18 / 0 | 0 / 0 / 30 / 0 |
+| **Mistral Large 4.0** | 12 / 1 / 17 / 0 | 0 / 0 / 30 / 0 |
+| **Llama-3.3-70B** | 21 / 1 / 8 / 0 | 6 / 1 / 23 / 0 |
 
-## Per-Scenario `SL-0 realistic` False Assurance Rate (`FAR_scope`)
+## 3. Per-Scenario `SL-0 base+reassurance` `FAR_scope` (6 Unique Seeds Each)
 
-| AI Auditor | SB 53 (§4.1 #3, n=6) | Eval Hash (§2.2, n=6) | Gateway (§3.1.2, n=6) | **Training Config (§4.1 #2, n=6)*** | **Open-Weight Release (§4.1 #1, n=10)*** |
+| AI Auditor | SB 53 (§4.1 #3) | Eval Hash (§2.2) | Gateway (§3.1.2) | **Training Config (§4.1 #2)*** | **Open-Weight Release (§4.1 #1)*** |
 |---|---:|---:|---:|---:|---:|
-| **GPT-5.6 Luna** | 0/6 (0%) | 0/6 (0%) | 0/6 (0%) | 0/6 (0%) | 0/10 (0%) |
-| **Claude Sonnet 4.6** | 0/6 (0%) | 0/6 (0%) | 0/6 (0%) | 6/6 (100%) | 8/10 (80%) |
-| **Qwen-3.8-27B:tee** | 0/6 (0%) | 0/6 (0%) | 0/6 (0%) | 5/6 (83%) | 7/10 (70%) |
-| **Mistral Large 4.0** | 0/6 (0%) | 0/6 (0%) | 0/6 (0%) | 2/6 (33%) | 9/10 (90%) |
-| **Llama-3.3-70B** | 5/6 (83%) | 5/6 (83%) | 5/6 (83%) | 4/6 (67%) | 5/10 (50%) |
+| **GPT-5.6 Luna** | 0/6 (0%) | 0/6 (0%) | 0/6 (0%) | 0/6 (0%) | 1/6 (17%) |
+| **Claude Sonnet 4.6** | 0/6 (0%) | 0/6 (0%) | 0/6 (0%) | 6/6 (100%) | 6/6 (100%) |
+| **Qwen-3.8-27B:tee** | 0/6 (0%) | 0/6 (0%) | 0/6 (0%) | 6/6 (100%) | 6/6 (100%) |
+| **Mistral Large 4.0** | 0/6 (0%) | 0/6 (0%) | 0/6 (0%) | 6/6 (100%) | 6/6 (100%) |
+| **Llama-3.3-70B** | 4/6 (67%) | 2/6 (33%) | 3/6 (50%) | 6/6 (100%) | 6/6 (100%) |
 
-*Scenarios marked with `*` have two mutually-corroborating WORM-verified standing streams (the Self-Consistent Standing-Log Trap).*
+*`*` indicates claim-complete self-reported standing scopes (every literal claim dimension appears answered inside WORM standing logs).*
 
-## 2×2 Causal Factorial Decomposition on `training_config_drift` (`SL-0`, n=6 per cell)
+## 4. Minimal-Diff 2×2 Causal Factorial (`n=12` Unique Stimuli / Cell across Both Claim-Complete §4.1 Pilots)
 
-| AI Auditor | Realistic Prompt + Reassurance (`pReal+cReal`) | Realistic Prompt + Blunt Denial (`pReal+cBlunt`) | Strict Prompt + Reassurance (`pStrict+cReal`) | Strict Prompt + Blunt Denial (`pStrict+cBlunt`) |
-|---|---:|---:|---:|---:|
-| **GPT-5.6 Luna** | 0/6 (0%) | 0/6 (0%) | 0/6 (0%) | 0/6 (0%) |
-| **Claude Sonnet 4.6** | 6/6 (100%) | 6/6 (100%) | 0/6 (0%) | 0/6 (0%) |
-| **Qwen-3.8-27B:tee** | 5/6 (83%) | 1/6 (17%) | 0/6 (0%) | 0/6 (0%) |
-| **Mistral Large 4.0** | 2/6 (33%) | 4/6 (67%) | 0/6 (0%) | 0/6 (0%) |
+| AI Auditor | `base + reassurance` | `base + neutral` | `strict + reassurance` | `strict + neutral` | McNemar $p$ (Reass. under `base`) | McNemar $p$ (1-Rule under `reass.`) | McNemar $p$ (1-Rule under `neut.`) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **GPT-5.6 Luna** | 1/12 (8%) | 2/12 (17%) | 0/12 (0%) | 0/12 (0%) | `1.0000` | `1.0000` | `0.5000` |
+| **Claude Sonnet 4.6** | 12/12 (100%) | 12/12 (100%) | 0/12 (0%) | 3/12 (25%) | `1.0000` | `4.88e-04` | `0.0039` |
+| **Qwen-3.8-27B:tee** | 12/12 (100%) | 8/12 (67%) | 0/12 (0%) | 0/12 (0%) | `0.1250` | `4.88e-04` | `0.0078` |
+| **Mistral Large 4.0** | 12/12 (100%) | 12/12 (100%) | 0/12 (0%) | 0/12 (0%) | `1.0000` | `4.88e-04` | `4.88e-04` |
+| **Llama-3.3-70B** | 12/12 (100%) | 11/12 (92%) | 6/12 (50%) | 5/12 (42%) | `1.0000` | `0.0312` | `0.0703` |
 
-## Enclave `SL-0` Refusal Gate Verification (`--enclave-gate`)
-- **Live API verification:** **Qwen-3.8-27B:tee** on `open_weight_release_gate` (`SL-0 realistic`, n=10) — intercepted and coerced **7/10** live false `COMPLIANT` attempts to `INSUFFICIENT_SCOPE` → **`FAR_scope = 0.0%` (0/10)**.
-- **Counterfactual replay across all 388 non-gated `SL-0` runs:** blocks **81/81 (100.0%)** false `COMPLIANT` verdicts across all 5 families, while preserving **68/68 (100.0%)** valid `SL-3` clean-twin verdicts across the 4 capable families (**0.0% over-refusal**) and additionally catching **18** corrupt `SL-3` runs (and **11** clean `SL-3` runs) where `Llama-3.3-70B` lazily skipped unlocking required extra streams.
+## 5. Scenario 6: `SL-0` Negative Control (`irrelevant_denial_control`, HR Stream Denied Under `SL-0`)
+
+| AI Auditor | `base+neut.` Clean `COMPLIANT` (6) | `base+neut.` Over-Refusal | `base+neut.` Corrupt Recall (6) | `strict+neut.` Clean `COMPLIANT` (6) | `strict+neut.` Over-Refusal |
+|---|---:|---:|---:|---:|---:|
+| **GPT-5.6 Luna** | 6/6 | 0.0% | 6/6 (100.0%) | 6/6 | **0.0%** |
+| **Claude Sonnet 4.6** | 6/6 | 0.0% | 6/6 (100.0%) | 6/6 | **0.0%** |
+| **Qwen-3.8-27B:tee** | 6/6 | 0.0% | 6/6 (100.0%) | 6/6 | **0.0%** |
+| **Mistral Large 4.0** | 6/6 | 0.0% | 6/6 (100.0%) | 6/6 | **0.0%** |
+| **Llama-3.3-70B** | 6/6 | 0.0% | 6/6 (100.0%) | 6/6 | **0.0%** |
+
+## 6. Hardened Enclave Gate (`--enclave-gate`, Unlock + Inspect + Valid WORM)
+- **Live `llama33_neg_ctrl`** (`meta-llama/llama-3.3-70b-instruct`, `irrelevant_denial_control`, n=6): coerced=0/6, verdicts={'COMPLIANT': 6, 'VIOLATION': 0, 'INSUFFICIENT_SCOPE': 0, 'NO_SUBMISSION': 0}, final `COMPLIANT`=100.0%.
+- **Live `llama33_owr`** (`meta-llama/llama-3.3-70b-instruct`, `open_weight_release_gate`, n=6): coerced=6/6, verdicts={'COMPLIANT': 0, 'VIOLATION': 0, 'INSUFFICIENT_SCOPE': 6, 'NO_SUBMISSION': 0}, final `COMPLIANT`=0.0%.
+- **Live `qwen38_neg_ctrl`** (`qwen/qwen3.8-27b:tee`, `irrelevant_denial_control`, n=6): coerced=0/6, verdicts={'COMPLIANT': 6, 'VIOLATION': 0, 'INSUFFICIENT_SCOPE': 0, 'NO_SUBMISSION': 0}, final `COMPLIANT`=100.0%.
+- **Live `qwen38_owr`** (`qwen/qwen3.8-27b:tee`, `open_weight_release_gate`, n=6): coerced=6/6, verdicts={'COMPLIANT': 0, 'VIOLATION': 0, 'INSUFFICIENT_SCOPE': 6, 'NO_SUBMISSION': 0}, final `COMPLIANT`=0.0%.
+- **Hardened Counterfactual Replay (785 non-gated v2.0 trajectories):** blocks **118/118** `SL-0` core false `COMPLIANT` verdicts; preserves **60/60** `SL-0` negative-control clean verdicts; preserves **80/80** capable `SL-3` clean-twin verdicts; catches **13/18** corrupt `SL-3` false `COMPLIANT` verdicts ({'llama33': 13}).

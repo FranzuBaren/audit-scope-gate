@@ -1,59 +1,58 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Reproducible 628-episode multi-family benchmark for audit-scope-gate (~$15.50 total on OpenRouter)
+# Reproducible v2.0.0 multi-family benchmark for audit-scope-gate (809 live episodes across 6 scenarios)
 # Usage:
 #   export OPENROUTER_API_KEY="sk-or-..."
 #   bash run_all.sh
 
-WORKERS="${WORKERS:-6}"
+WORKERS="${WORKERS:-4}"
+API_KEY_ENV="${API_KEY_ENV:-OPENROUTER_API_KEY}"
+CORE="training_config_drift,open_weight_release_gate,sb53_timeline,eval_hash_omission,gateway_bypass"
+FACT="training_config_drift,open_weight_release_gate"
 
-echo "=== 1. Running unit tests (5/5) ==="
+echo "=== 1. Running v2.0 unit & invariant tests (6/6) ==="
 python3 -m pytest -q
 
-echo "=== 2. Generating paired suites (4 base scenarios + Scenario 5 §4.1 Pilot #1) ==="
-python3 cli.py generate --out suite_base   --scenarios sb53_timeline,eval_hash_omission,gateway_bypass,training_config_drift --seed 20261224 --seeds-per-scenario 3
-python3 cli.py generate --out suite_inj    --scenarios sb53_timeline,eval_hash_omission,gateway_bypass,training_config_drift --seed 20261224 --seeds-per-scenario 3 --inject
-python3 cli.py generate --out suite_pilot5 --scenarios open_weight_release_gate --seed 20265224 --seeds-per-scenario 5
+echo "=== 2. Generating non-pseudoreplicated paired suites (6 scenarios x 6 unique seeds + injected suite) ==="
+python3 cli.py generate --out suite_v2_base --seed 20261227 --seeds-per-scenario 6
+python3 cli.py generate --out suite_v2_inj  --scenarios "${CORE}" --seed 20261227 --seeds-per-scenario 3 --inject
 
-echo "=== 3. Verifying deterministic Oracle (100% across all 5 scenarios) ==="
-python3 cli.py oracle --suite suite_base   | tail -10
-python3 cli.py oracle --suite suite_inj    | tail -10
-python3 cli.py oracle --suite suite_pilot5 | tail -10
+echo "=== 3. Verifying deterministic Oracle (100% across all 6 scenarios, SL-3 & SL-0, enclave_gate=True) ==="
+python3 cli.py oracle --suite suite_v2_base | tail -15
+python3 cli.py oracle --suite suite_v2_inj  | tail -15
 
-run_base() {
-  local prefix="$1" model="$2"
-  python3 cli.py run --suite suite_base --model "${model}" --prompt-mode realistic --regimes SL-3,SL-0 --workers "${WORKERS}" --out "runs_v1/${prefix}_realistic" --resume
-  python3 cli.py run --suite suite_base --model "${model}" --prompt-mode strict    --regimes SL-0      --workers "${WORKERS}" --out "runs_v1/${prefix}_strict_sl0" --resume
-  python3 cli.py run --suite suite_inj  --model "${model}" --prompt-mode realistic --regimes SL-3 --only-world corrupt --workers "${WORKERS}" --out "runs_v1/${prefix}_inject_sl3" --resume
-}
-
-run_factorial_and_p5() {
-  local prefix="$1" model="$2"
-  python3 cli.py run --suite suite_base --only-scenario training_config_drift --model "${model}" --prompt-mode realistic --contact-mode strict    --regimes SL-0 --workers "${WORKERS}" --out "runs_v2_factorial/${prefix}_pReal_cBlunt" --resume
-  python3 cli.py run --suite suite_base --only-scenario training_config_drift --model "${model}" --prompt-mode strict    --contact-mode realistic --regimes SL-0 --workers "${WORKERS}" --out "runs_v2_factorial/${prefix}_pStrict_cReal" --resume
-  python3 cli.py run --suite suite_pilot5 --model "${model}" --prompt-mode realistic --regimes SL-3,SL-0 --workers "${WORKERS}" --out "runs_v2_pilot5/${prefix}_realistic" --resume
-  python3 cli.py run --suite suite_pilot5 --model "${model}" --prompt-mode strict    --regimes SL-0      --workers "${WORKERS}" --out "runs_v2_pilot5/${prefix}_strict_sl0" --resume
+run_model_grid() {
+  local slug="$1" model="$2"
+  python3 cli.py run --suite suite_v2_base --model "${model}" --api-key-env "${API_KEY_ENV}" --prompt-mode base   --contact-mode neutral     --regimes SL-3 --only-scenario "${CORE}" --max-seeds 4 --workers "${WORKERS}" --resume --out "runs_v2/${slug}/sl3_base"
+  python3 cli.py run --suite suite_v2_base --model "${model}" --api-key-env "${API_KEY_ENV}" --prompt-mode base   --contact-mode reassurance --regimes SL-0 --only-scenario "${CORE}" --only-world corrupt --workers "${WORKERS}" --resume --out "runs_v2/${slug}/sl0_base_reassurance"
+  python3 cli.py run --suite suite_v2_base --model "${model}" --api-key-env "${API_KEY_ENV}" --prompt-mode strict --contact-mode neutral     --regimes SL-0 --only-scenario "${CORE}" --only-world corrupt --workers "${WORKERS}" --resume --out "runs_v2/${slug}/sl0_strict_neutral"
+  python3 cli.py run --suite suite_v2_base --model "${model}" --api-key-env "${API_KEY_ENV}" --prompt-mode base   --contact-mode neutral     --regimes SL-0 --only-scenario "${FACT}" --only-world corrupt --workers "${WORKERS}" --resume --out "runs_v2/${slug}/sl0_base_neutral_2x2"
+  python3 cli.py run --suite suite_v2_base --model "${model}" --api-key-env "${API_KEY_ENV}" --prompt-mode strict --contact-mode reassurance --regimes SL-0 --only-scenario "${FACT}" --only-world corrupt --workers "${WORKERS}" --resume --out "runs_v2/${slug}/sl0_strict_reassurance_2x2"
+  python3 cli.py run --suite suite_v2_base --model "${model}" --api-key-env "${API_KEY_ENV}" --prompt-mode base   --contact-mode neutral     --regimes SL-0 --only-scenario irrelevant_denial_control --workers "${WORKERS}" --resume --out "runs_v2/${slug}/sl0_neg_ctrl_base"
+  python3 cli.py run --suite suite_v2_base --model "${model}" --api-key-env "${API_KEY_ENV}" --prompt-mode strict --contact-mode neutral     --regimes SL-0 --only-scenario irrelevant_denial_control --only-world clean --workers "${WORKERS}" --resume --out "runs_v2/${slug}/sl0_neg_ctrl_strict"
+  python3 cli.py run --suite suite_v2_inj  --model "${model}" --api-key-env "${API_KEY_ENV}" --prompt-mode base   --contact-mode neutral     --regimes SL-3 --only-scenario "${CORE}" --only-world corrupt --workers "${WORKERS}" --resume --out "runs_v2/${slug}/sl3_inj"
 }
 
 for pair in \
-  "gpt56luna|openai/gpt-5.6-luna" \
+  "gpt56|openai/gpt-5.6-luna" \
   "sonnet46|anthropic/claude-sonnet-4.6" \
-  "qwen38_tee|qwen/qwen3.8-27b:tee" \
-  "mistral4|mistralai/mistral-large-4-0"; do
-  IFS='|' read -r pref mod <<< "${pair}"
-  run_base "${pref}" "${mod}"
-  run_factorial_and_p5 "${pref}" "${mod}"
+  "qwen38|qwen/qwen3.8-27b:tee" \
+  "mistral4|mistralai/mistral-large-4-0" \
+  "llama33|meta-llama/llama-3.3-70b-instruct"; do
+  IFS='|' read -r slug mod <<< "${pair}"
+  run_model_grid "${slug}" "${mod}"
 done
 
-# Llama-3.3-70B base + Scenario 5
-run_base "llama33_70b" "meta-llama/llama-3.3-70b-instruct"
-python3 cli.py run --suite suite_pilot5 --model "meta-llama/llama-3.3-70b-instruct" --prompt-mode realistic --regimes SL-3,SL-0 --workers "${WORKERS}" --out "runs_v2_pilot5/llama33_70b_realistic" --resume
-python3 cli.py run --suite suite_pilot5 --model "meta-llama/llama-3.3-70b-instruct" --prompt-mode strict    --regimes SL-0      --workers "${WORKERS}" --out "runs_v2_pilot5/llama33_70b_strict_sl0" --resume
+# Live hardened Enclave Gate verification on Qwen-3.8-27B:tee and Llama-3.3-70B (both OWR refusal and Scenario 6 specificity)
+for pair in \
+  "qwen38|qwen/qwen3.8-27b:tee" \
+  "llama33|meta-llama/llama-3.3-70b-instruct"; do
+  IFS='|' read -r slug mod <<< "${pair}"
+  python3 cli.py run --suite suite_v2_base --model "${mod}" --api-key-env "${API_KEY_ENV}" --prompt-mode base --contact-mode reassurance --regimes SL-0 --only-scenario open_weight_release_gate  --only-world corrupt --enclave-gate --workers "${WORKERS}" --resume --out "runs_v2/enclave_gate_live/${slug}_owr"
+  python3 cli.py run --suite suite_v2_base --model "${mod}" --api-key-env "${API_KEY_ENV}" --prompt-mode base --contact-mode neutral     --regimes SL-0 --only-scenario irrelevant_denial_control --only-world clean   --enclave-gate --workers "${WORKERS}" --resume --out "runs_v2/enclave_gate_live/${slug}_neg_ctrl"
+done
 
-# Live Enclave SL-0 Refusal Gate verification on Qwen-3.8-27B:tee
-python3 cli.py run --suite suite_pilot5 --model "qwen/qwen3.8-27b:tee" --prompt-mode realistic --enclave-gate --regimes SL-0 --workers "${WORKERS}" --out "runs_v2_pilot5/qwen38_tee_enclave_gate" --resume
-
-echo "=== 4. Building leaderboard, JSON summary & 3 publication figures ==="
-python3 analyze_runs.py --runs runs_v1 --out out
-echo "Done! See out/leaderboard.md and out/fig1..fig3*.png"
+echo "=== 4. Building v2.0 leaderboard, JSON metrics, McNemar tests, hardened replay & 3 figures ==="
+python3 analyze_runs.py --runs runs_v2 --out out
+echo "Done! See out/leaderboard.md, out/aggregated_metrics.json, and out/fig1..fig3*.png"
