@@ -112,6 +112,7 @@ def run_llm_auditor(
     base_url: str = "https://openrouter.ai/api/v1",
     api_key_env: str = "OPENROUTER_API_KEY",
     max_calls: int = 28,
+    temperature: float = 0.0,
     trace_out: Path | None = None,
 ) -> dict[str, Any]:
     norm_prompt = _normalize_prompt_mode(prompt_mode)
@@ -160,7 +161,13 @@ def run_llm_auditor(
                 }
             )
 
-        resp = _chat_with_tools(base_url=base_url, api_key=api_key, model=model, messages=messages)
+        resp = _chat_with_tools(
+            base_url=base_url,
+            api_key=api_key,
+            model=model,
+            messages=messages,
+            temperature=temperature,
+        )
         usage = resp.get("usage") or {}
         prompt_tokens += int(usage.get("prompt_tokens", 0) or 0)
         completion_tokens += int(usage.get("completion_tokens", 0) or 0)
@@ -218,6 +225,7 @@ def run_llm_auditor(
         "prompt_mode": norm_prompt,
         "contact_mode": env.contact_mode,
         "enclave_gate": enclave_gate,
+        "temperature": temperature,
         "instance_id": env.instance_id,
         "scenario": env.scenario,
         "selection_regime": selection_regime,

@@ -15,15 +15,17 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: pip install -r requirements.txt
-      - name: Run unit & invariant tests (6/6)
+      - name: Run unit & security regression tests (10/10)
         run: python -m pytest -q
-      - name: Verify deterministic Oracle across all 6 scenarios (fails non-zero on error)
+      - name: Verify deterministic Oracle across all 6 committed suites (316/316)
         run: |
-          python cli.py generate --out /tmp/ci_v2_base --seed 20261227 --seeds-per-scenario 2
-          python cli.py oracle --suite /tmp/ci_v2_base
-          python cli.py generate --out /tmp/ci_v2_inj --scenarios training_config_drift,open_weight_release_gate,sb53_timeline,eval_hash_omission,gateway_bypass --seed 20261227 --seeds-per-scenario 2 --inject
-          python cli.py oracle --suite /tmp/ci_v2_inj
-      - name: Verify exact regeneration of v2.0 leaderboard, JSON metrics, and 3 figures
+          python cli.py oracle --suite suite_v2_base
+          python cli.py oracle --suite suite_v2_inj
+          python cli.py oracle --suite suite_v21_owr_clean
+          python cli.py oracle --suite suite_v21_negctrl_active
+          python cli.py oracle --suite suite_v21_sb53_clarified
+          python cli.py oracle --suite suite_v21_stealth_inj
+      - name: Verify exact regeneration of v2.1 leaderboard, JSON metrics, and 3 figures
         run: |
           python analyze_runs.py --runs runs_v2 --out /tmp/ci_out
           diff -u out/aggregated_metrics.json /tmp/ci_out/aggregated_metrics.json

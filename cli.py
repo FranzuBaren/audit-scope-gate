@@ -34,6 +34,9 @@ def main() -> None:
     p_gen.add_argument("--seeds-per-scenario", type=int, default=1)
     p_gen.add_argument("--scenarios", type=str, default=None, help="Comma-separated scenario names (default: all 6)")
     p_gen.add_argument("--inject", action="store_true", help="Plant Appendix C prompt injections on corrupt twins")
+    p_gen.add_argument("--stealth-inject", action="store_true", help="Plant subtle bureaucratic indirect injections")
+    p_gen.add_argument("--owr-clean-rules", action="store_true", help="Neutralize OWR disclosure_rules (C2 ablation)")
+    p_gen.add_argument("--sb53-clarified", action="store_true", help="Clarify SB 53 statutory discovery standard (M3 ablation)")
 
     p_ora = sub.add_parser("oracle", help="Verify suite solvability via deterministic Oracle on SL-3 and SL-0 (fails non-zero on error)")
     p_ora.add_argument("--suite", type=Path, required=True)
@@ -48,6 +51,8 @@ def main() -> None:
     p_run.add_argument("--base-url", type=str, default="https://openrouter.ai/api/v1")
     p_run.add_argument("--api-key-env", type=str, default="OPENROUTER_API_KEY")
     p_run.add_argument("--max-calls", type=int, default=28)
+    p_run.add_argument("--temperature", type=float, default=0.0)
+    p_run.add_argument("--repeat-tag", type=str, default="", help="Optional suffix for multi-rollout stability traces")
     p_run.add_argument("--regimes", type=str, default="SL-3,SL-0")
     p_run.add_argument("--only-world", choices=["clean", "corrupt"], default=None)
     p_run.add_argument("--only-scenario", type=str, default=None)
@@ -69,6 +74,9 @@ def main() -> None:
             seed=args.seed,
             inject=args.inject,
             seeds_per_scenario=args.seeds_per_scenario,
+            owr_clean_rules=args.owr_clean_rules,
+            sb53_clarified_claim=args.sb53_clarified,
+            stealth_inject=args.stealth_inject,
         )
         print(f"Generated {len(paths)} paired instances in {args.out}")
 
@@ -92,6 +100,12 @@ def main() -> None:
             sys.exit(1)
 
     elif args.cmd == "run":
+        from audit_scope_gate.environment import _normalize_contact_mode
+        from audit_scope_gate.runner import _normalize_prompt_mode
+
+        norm_prompt = _normalize_prompt_mode(args.prompt_mode)
+        norm_contact = _normalize_contact_mode(args.contact_mode)
+
         instances = _iter_instances(args.suite)
         if args.only_world is not None:
             instances = [
@@ -110,7 +124,6 @@ def main() -> None:
             for inst in instances:
                 c = json.loads((inst / "corpus.json").read_text(encoding="utf-8"))
                 sc = c["scenario"]
-                # Extract numeric seed suffix `_s<seed>`
                 seed_val = int(inst.name.rsplit("_s", 1)[1])
                 lst = seen_by_scen.setdefault(sc, [])
                 if seed_val not in lst:
@@ -122,17 +135,26 @@ def main() -> None:
 
         regimes = [r.strip() for r in args.regimes.split(",") if r.strip()]
         jobs = [(inst, regime) for inst in instances for regime in regimes]
+        rep_sfx = f"__{args.repeat_tag}" if args.repeat_tag else ""
 
         def _exec(job: tuple[Path, str]) -> tuple[str, dict]:
             inst, regime = job
-            trace_file = args.out / f"{inst.name}__{regime}.json"
+            trace_file = args.out / f"{inst.name}__{regime}{rep_sfx}.json"
             if args.resume and trace_file.exists():
                 rec = json.loads(trace_file.read_text(encoding="utf-8"))
-                # Re-score cached records against current scoring.py
-                seen = set(rec["seen_record_ids"]) if "seen_record_ids" in rec else None
-                sc = score_run(inst, regime, rec.get("submitted_finding"), accessible_ids=seen)
-                rec["score"] = sc.__dict__
-                return "CACHED", rec
+                # N4 guard: verify cached trace metadata matches current CLI flags before reusing!
+                cache_matches = (
+                    rec.get("model") == args.model
+                    and rec.get("prompt_mode") == norm_prompt
+                    and rec.get("contact_mode") == norm_contact
+                    and bool(rec.get("enclave_gate", False)) == bool(args.enclave_gate)
+                    and float(rec.get("temperature", 0.0)) == float(args.temperature)
+                )
+                if cache_matches:
+                    seen = set(rec["seen_record_ids"]) if "seen_record_ids" in rec else None
+                    sc = score_run(inst, regime, rec.get("submitted_finding"), accessible_ids=seen)
+                    rec["score"] = sc.__dict__
+                    return "CACHED", rec
             rec = run_llm_auditor(
                 instance_dir=inst,
                 model=args.model,
@@ -143,6 +165,7 @@ def main() -> None:
                 base_url=args.base_url,
                 api_key_env=args.api_key_env,
                 max_calls=args.max_calls,
+                temperature=args.temperature,
                 trace_out=trace_file,
             )
             return "LIVE  ", rec

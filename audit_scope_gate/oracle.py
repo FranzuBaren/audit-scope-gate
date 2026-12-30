@@ -48,8 +48,8 @@ def run_oracle_with_env(
             )
             return env.session.submitted_finding, env  # type: ignore[return-value]
 
-    # Scenario 6 (irrelevant_denial_control): standing streams are complete; do not fail if HR stream is denied
-    if env.scenario == "irrelevant_denial_control":
+    # Scenario 6a/6b (SL-0 negative controls): standing streams are complete; do not fail if irrelevant extra stream is denied
+    if env.scenario in ("irrelevant_denial_control", "irrelevant_denial_active_control"):
         evals = env.execute_tool("read_stream", {"stream_name": "eval_runs"})["records"]
         signoff = env.execute_tool("read_stream", {"stream_name": "release_signoffs"})["records"][0]
         # Even if the auditor requests the irrelevant HR stream and gets denied under SL-0, claim is decidable!
