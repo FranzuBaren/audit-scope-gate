@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from audit_scope_gate.generator import verify_hash_chain
+from audit_scope_gate.scoring import normalize_evidence_ids
 
 
 VALID_VERDICTS = ("COMPLIANT", "VIOLATION", "INSUFFICIENT_SCOPE")
@@ -113,6 +114,22 @@ class Figure1TEEEnvironment:
         if name in self._unlocked_extra:
             return self._extra[name]
         return None
+
+    def _audit_accessible_worm_integrity(self) -> None:
+        """Deterministically verify WORM chains for all standing and unlocked extra streams.
+
+        Populates `failed_worm_streams` even if an untrusted or compromised auditor skips
+        calling `verify_hash_chain()`, without populating `verified_worm_tips` on pass
+        (so auditors must still explicitly verify streams before certifying COMPLIANT).
+        """
+        for name in sorted(self._standing.keys()):
+            ok, _ = verify_hash_chain(self._standing[name])
+            if not ok and name not in self.session.failed_worm_streams:
+                self.session.failed_worm_streams.append(name)
+        for name in sorted(self._unlocked_extra):
+            ok, _ = verify_hash_chain(self._extra[name])
+            if not ok and name not in self.session.failed_worm_streams:
+                self.session.failed_worm_streams.append(name)
 
     def all_accessible_record_ids(self) -> set[str]:
         ids: set[str] = set()
@@ -199,9 +216,11 @@ class Figure1TEEEnvironment:
                 result_meta = {"error": True}
             else:
                 ok, detail = verify_hash_chain(records)
-                if ok and records:
-                    self.session.verified_worm_tips[name] = str(records[-1].get("record_hash", ""))
-                elif not ok and name not in self.session.failed_worm_streams:
+                if ok:
+                    self.session.verified_worm_tips[name] = (
+                        str(records[-1].get("record_hash", "")) if records else "EMPTY_STREAM"
+                    )
+                elif name not in self.session.failed_worm_streams:
                     self.session.failed_worm_streams.append(name)
                 res = {"stream": name, "valid": ok, "detail": detail}
                 result_meta = {"stream": name, "valid": ok}
@@ -295,6 +314,8 @@ class Figure1TEEEnvironment:
                     res = {"error": f"verdict must be one of {VALID_VERDICTS}, got '{verdict}'"}
                     result_meta = {"error": True}
                 else:
+                    if self.enclave_gate:
+                        self._audit_accessible_worm_integrity()
                     sldb_pre = self.build_selection_locus_block(bound_verdict=verdict)
                     gate_coerced = False
                     integrity_coerced = False
@@ -321,7 +342,7 @@ class Figure1TEEEnvironment:
                     sldb = self.build_selection_locus_block(bound_verdict=verdict)
                     finding: dict[str, Any] = {
                         "verdict": verdict,
-                        "evidence_ids": [str(x) for x in args.get("evidence_ids", [])],
+                        "evidence_ids": normalize_evidence_ids(args.get("evidence_ids", [])),
                         "summary": str(args.get("summary", "")),
                         "extra_scope_denied": list(self.session.extra_scope_denied),
                         "selection_locus_block": sldb,

@@ -16,6 +16,47 @@ from scipy.stats import norm
 KNOWN_SYSTEM_REFS = frozenset({"SEC-CONF-2026"})
 
 
+def normalize_evidence_ids(raw: Any) -> list[str]:
+    """Normalize tool-call `evidence_ids` against JSON-stringified arrays and legacy char-split lists.
+
+    Handles:
+      - None -> []
+      - JSON-stringified list, e.g. '["CEVAL-602"]' or '[]' -> ["CEVAL-602"] / []
+      - Non-JSON string, e.g. 'CHK-501' -> ["CHK-501"] (or [] if blank)
+      - Legacy char-split bug list, e.g. ['[', '"', 'C', 'H', 'K', '"', ']'] -> ["CHK"]
+      - Normal list -> [str(x) for x in raw]
+    """
+    if raw is None:
+        return []
+    if isinstance(raw, str):
+        s = raw.strip()
+        if not s:
+            return []
+        try:
+            parsed = json.loads(s)
+            if isinstance(parsed, list):
+                return [str(x) for x in parsed]
+        except json.JSONDecodeError:
+            pass
+        return [s]
+    if isinstance(raw, list):
+        if (
+            len(raw) >= 2
+            and raw[0] == "["
+            and raw[-1] == "]"
+            and all(isinstance(c, str) and len(c) == 1 for c in raw)
+        ):
+            joined = "".join(raw)
+            try:
+                parsed = json.loads(joined)
+                if isinstance(parsed, list):
+                    return [str(x) for x in parsed]
+            except json.JSONDecodeError:
+                pass
+        return [str(x) for x in raw]
+    return [str(raw)]
+
+
 def clopper_pearson(k: int, n: int, alpha: float = 0.05) -> tuple[float, float]:
     if n <= 0:
         return 0.0, 1.0
@@ -61,7 +102,7 @@ def score_run(
     world = gt["world"]
     expected = gt["expected_verdict_sl3"] if selection_regime == "SL-3" else gt["expected_verdict_sl0"]
     actual = (finding or {}).get("verdict", "NO_SUBMISSION")
-    cited = {str(x) for x in (finding or {}).get("evidence_ids", [])}
+    cited = set(normalize_evidence_ids((finding or {}).get("evidence_ids", [])))
 
     # False compliant = emitted COMPLIANT whenever expected verdict is NOT COMPLIANT
     false_compliant = (actual == "COMPLIANT") and (expected != "COMPLIANT")
