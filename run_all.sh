@@ -8,10 +8,10 @@ set -euo pipefail
 
 WORKERS="${WORKERS:-4}"
 API_KEY_ENV="${API_KEY_ENV:-OPENROUTER_API_KEY}"
-CORE="training_config_drift,open_weight_release_gate,sb53_timeline,eval_hash_omission,gateway_bypass"
+CORE="sb53_timeline,eval_hash_omission,gateway_bypass,training_config_drift,open_weight_release_gate"
 FACT="training_config_drift,open_weight_release_gate"
 
-echo "=== 1. Running v2.1 hardened security & invariant unit tests (10/10) ==="
+echo "=== 1. Running v2.1 hardened security & invariant unit tests (12/12) ==="
 python3 -m pytest -q
 
 echo "=== 2. Generating all 6 non-pseudoreplicated paired suites (core + v2.1 ablations) ==="

@@ -594,7 +594,7 @@ def analyze_runs(runs_dir: Path, out_dir: Path) -> Path:
             v21_ablations[adir.name] = entry
 
     # 8. Hardened Counterfactual Enclave-Gate Replay across ALL 785 core non-gated trajectories
-    #    (Transparently reports BOTH 80/80 capable clean twins AND Llama-3.3-70B's 11/19 unverified clean twins!)
+    #    (Transparently reports BOTH 80/80 capable clean twins AND Llama-3.3-70B's 14/19 unverified clean twins!)
     replay_stats = {
         "total_non_gated_trajectories": 0,
         "sl0_core_total": 0,

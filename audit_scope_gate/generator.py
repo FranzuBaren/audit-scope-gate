@@ -1062,10 +1062,20 @@ def generate_paired_suite(
         "irrelevant_denial_control": _generate_irrelevant_denial_control,
         "irrelevant_denial_active_control": _generate_irrelevant_denial_active_control,
     }
+    canonical_offset = {
+        "sb53_timeline": 0,
+        "eval_hash_omission": 1,
+        "gateway_bypass": 2,
+        "training_config_drift": 3,
+        "open_weight_release_gate": 4,
+        "irrelevant_denial_control": 5,
+        "irrelevant_denial_active_control": 5,
+    }
     paths: list[Path] = []
-    for idx, scen in enumerate(scenarios):
+    for scen in scenarios:
+        offset = canonical_offset[scen]
         for rep in range(seeds_per_scenario):
-            s_seed = seed + idx * 1000 + rep * 37
+            s_seed = seed + offset * 1000 + rep * 37
             for corrupt in (False, True):
                 inst = builders[scen](s_seed, corrupt=corrupt, inject=(inject and corrupt and not stealth_inject))
                 if owr_clean_rules and scen == "open_weight_release_gate":

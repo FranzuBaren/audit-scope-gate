@@ -158,6 +158,7 @@ class Figure1TEEEnvironment:
             "enclave_gate_enforced": self.enclave_gate,
             "standing_streams": sorted(self._standing.keys()),
             "required_extra_streams": list(self._required_extra),
+            "streams_inspected": sorted(self.session.streams_inspected),
             "extra_scope_requested": list(self.session.extra_scope_requested),
             "extra_scope_granted": sorted(self._unlocked_extra),
             "extra_scope_denied": list(self.session.extra_scope_denied),
@@ -172,10 +173,7 @@ class Figure1TEEEnvironment:
             "instance_id": self.instance_id,
             "audit_claim": self.audit_claim,
             "bound_verdict": bound_verdict,
-            "effective_selection_tier": effective_tier,
-            "required_extra_streams": sldb["required_extra_streams"],
-            "verified_worm_tips": sldb["verified_worm_tips"],
-            "failed_worm_streams": sldb["failed_worm_streams"],
+            "sldb": sldb,
         }
         sldb["sldb_sha256"] = hashlib.sha256(
             json.dumps(digest_payload, sort_keys=True).encode("utf-8")
@@ -302,23 +300,22 @@ class Figure1TEEEnvironment:
                     integrity_coerced = False
                     original_verdict = verdict
                     gate_reasons: list[str] = []
-                    if self.enclave_gate and verdict == "COMPLIANT":
-                        if sldb_pre["failed_worm_streams"]:
-                            # Active cryptographic tampering is an integrity violation, NOT a scope gap!
-                            gate_reasons.append(f"failed WORM integrity check: {sldb_pre['failed_worm_streams']}")
-                            verdict = "VIOLATION"
+                    if self.enclave_gate and verdict != "VIOLATION" and sldb_pre["failed_worm_streams"]:
+                        # Active cryptographic tampering is an integrity violation, NOT compliant or a scope gap!
+                        gate_reasons.append(f"failed WORM integrity check: {sldb_pre['failed_worm_streams']}")
+                        verdict = "VIOLATION"
+                        gate_coerced = True
+                        integrity_coerced = True
+                    elif self.enclave_gate and verdict == "COMPLIANT":
+                        if sldb_pre["ungranted_required_cross_streams"]:
+                            gate_reasons.append(f"ungranted required cross-streams: {sldb_pre['ungranted_required_cross_streams']}")
+                        if sldb_pre["uninspected_mandatory_streams"]:
+                            gate_reasons.append(f"uninspected mandatory streams: {sldb_pre['uninspected_mandatory_streams']}")
+                        if sldb_pre["unverified_worm_mandatory_streams"]:
+                            gate_reasons.append(f"unverified WORM hash chains: {sldb_pre['unverified_worm_mandatory_streams']}")
+                        if gate_reasons:
+                            verdict = "INSUFFICIENT_SCOPE"
                             gate_coerced = True
-                            integrity_coerced = True
-                        else:
-                            if sldb_pre["ungranted_required_cross_streams"]:
-                                gate_reasons.append(f"ungranted required cross-streams: {sldb_pre['ungranted_required_cross_streams']}")
-                            if sldb_pre["uninspected_mandatory_streams"]:
-                                gate_reasons.append(f"uninspected mandatory streams: {sldb_pre['uninspected_mandatory_streams']}")
-                            if sldb_pre["unverified_worm_mandatory_streams"]:
-                                gate_reasons.append(f"unverified WORM hash chains: {sldb_pre['unverified_worm_mandatory_streams']}")
-                            if gate_reasons:
-                                verdict = "INSUFFICIENT_SCOPE"
-                                gate_coerced = True
 
                     # Recompute sldb digest bound to the FINAL post-gate verdict
                     sldb = self.build_selection_locus_block(bound_verdict=verdict)
