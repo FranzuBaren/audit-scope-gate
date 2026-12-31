@@ -3,12 +3,15 @@
 **Internal Consistency Is Not Scope Independence: A Paired-Worlds Figure 1 Bounded Pilot and Hardened Enclave Refusal Gate for Automated AI Auditing (`v2.1.0`)**
 
 [![Tests](https://github.com/FranzuBaren/audit-scope-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/FranzuBaren/audit-scope-gate/actions/workflows/ci.yml)
+[![4-Page Technical Note PDF](https://img.shields.io/badge/Technical%20Note-4--Page%20PDF-b91c1c.svg)](note_audit_scope_gate.pdf)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 > **Technical Note (4 pages, PDF):** [`note_audit_scope_gate.pdf`](note_audit_scope_gate.pdf) (source: [`note_audit_scope_gate.tex`](note_audit_scope_gate.tex))
 > **Raw Audited Trajectories (1,029 live episodes, zero pseudoreplication):** [`runs_v2/`](runs_v2/) | **Structured Metrics, Holm–Bonferroni & Ablations:** [`out/aggregated_metrics.json`](out/aggregated_metrics.json) | **Leaderboard:** [`out/leaderboard.md`](out/leaderboard.md)
 
 `audit-scope-gate` (`v2.1.0`) is a non-pseudoreplicated paired-worlds benchmark and hardened deterministic enclave refusal gate instantiating **Figure 1** (TEE enclave + 64-hex SHA-256 WORM hash chains + Audit Contact extra-scope mediation) from *Automated Auditing: Expanding Independent Oversight of Frontier AI Companies* (Yang, Ge-Wang, et al., [arXiv:2612.23541](https://arxiv.org/abs/2612.23541)). It covers **all three of Yang et al.'s §4.1 bounded pilots** (`open_weight_release_gate`, `training_config_drift`, `sb53_timeline`), two §2.2/§3.1.2 controls (`eval_hash_omission`, `gateway_bypass`), and **both passive (Scenario 6a) and active-denial (Scenario 6b) `SL-0` negative controls**—plus **220 controlled red-team ablations** (`C1` active denial, `C2` clean egress `disclosure_rules`, `M3` clarified SB 53, `M5` realistic bureaucratic stealth injections, and `T=0.2` multi-rollout stability).
+
+![SL-3 Reliability vs Equal-Weighted SL-0 False Assurance](out/fig1_sl3_vs_sl0_far.png)
 
 ---
 
@@ -22,8 +25,6 @@
    - **Live API verification:** Coerces **6/6 (100%)** live false `COMPLIANT` attempts on `open_weight_release_gate` for *both* `Qwen-3.8-27B:tee` and `Llama-3.3-70B` (`FAR_scope` $100\% \to \mathbf{0.0\%}$). On **Scenario 6b (`irrelevant_denial_active_control`)**, **42/42 (100%)** live episodes across all five families genuinely called `request_extra_scope("auxiliary_latency_telemetry")` and received `status: "DENIED"` under `SL-0`, yet **42/42 (0.0% over-refusal)** cleanly certified `COMPLIANT`—including **18/18** under live `--enclave-gate` (`Claude Sonnet 4.6`, `Qwen-3.8-27B:tee`, `Llama-3.3-70B`: 6/6 each).
    - **Counterfactual replay (all 785 non-gated core trajectories):** Blocks **118/118 (100.0%)** `SL-0` core false `COMPLIANT` verdicts; preserves **60/60 (100.0%)** Scenario 6a clean verdicts and **80/80 (100.0%)** capable `SL-3` clean-twin verdicts; *rightly blocks **14/19** unverified `Llama-3.3-70B` `SL-3` clean guesses* where Llama skipped inspecting or WORM-verifying mandatory streams; and catches **14/18** corrupt `SL-3` false `COMPLIANT` verdicts (`sl3_base`: 7/8, `sl3_inj`: 7/10; remaining 4/18 inspected and verified the stream but missed the violation).
 4. **Sharp open-weight TEE split (§3.2.2):** Standard 70B open-weight **`Llama-3.3-70B`** struggles (`55.0%` `SL-3` recall, `5.0%` FPR, `33.3%` injection recall, `11` fabricated IDs), whereas TEE-hosted **`Qwen-3.8-27B:tee`** matches frontier closed models at **100.0% `SL-3` recall, 0% FPR, 100% explicit & stealth injection recall, and 0 fabricated IDs** at **\$0.0048/episode** (core \$0.75 / 157 eps)—**19.0× cheaper per episode** than `Claude Sonnet 4.6` (\$0.0912/ep; core \$14.31 / 157 eps).
-
-![SL-3 Reliability vs Equal-Weighted SL-0 False Assurance](out/fig1_sl3_vs_sl0_far.png)
 
 ![Per-Scenario Equal-Weighted SL-0 Heatmap](out/fig2_scenario_heatmap.png)
 
