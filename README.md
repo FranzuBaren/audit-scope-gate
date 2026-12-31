@@ -3,7 +3,7 @@
 **Internal Consistency Is Not Scope Independence: A Paired-Worlds Figure 1 Bounded Pilot and Hardened Enclave Refusal Gate for Automated AI Auditing (`v2.1.0`)**
 
 [![Tests](https://github.com/FranzuBaren/audit-scope-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/FranzuBaren/audit-scope-gate/actions/workflows/ci.yml)
-[![4-Page Technical Note PDF](https://img.shields.io/badge/Technical%20Note-4--Page%20PDF-b91c1c.svg)](note_audit_scope_gate.pdf)
+[![4-page Technical Note PDF](https://img.shields.io/badge/Technical%20Note-4--Page%20PDF-b91c1c.svg)](note_audit_scope_gate.pdf)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 > **Technical Note (4 pages, PDF):** [`note_audit_scope_gate.pdf`](note_audit_scope_gate.pdf) (source: [`note_audit_scope_gate.tex`](note_audit_scope_gate.tex))
